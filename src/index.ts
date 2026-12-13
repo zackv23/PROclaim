@@ -2,7 +2,7 @@ import { Hono, type Context } from "hono";
 import { getCookie, setCookie, deleteCookie } from "hono/cookie";
 import {
   type Env, BONUS_DEADLINE, CLAIM_STATUSES, FORM_VERSION, HIPAA_FORM_TEXT, bonusForDoctors,
-  PREAUTH_CARCS, base64Url, decryptJson, encryptJson, feesAndCredit, hashPassword, hmacHex, pkceChallenge, randomHex, safeEqual, sha256Hex, uid, verifyStripeSignature,
+  PREAUTH_CARCS, base64Url, decryptJson, encryptJson, feesAndCredit, hashPassword, hmacHex, pkceChallenge, randomHex, safeEqual, sha256Hex, uid, validateClaimInput, verifyStripeSignature,
 } from "./lib";
 import { carcInfo, draftAppeal, looksLike835, parse835, parseCsv, type Denial } from "./eras";
 import { importDenials } from "./claims";
@@ -27,12 +27,69 @@ async function audit(c: C, practiceId: string | null, userId: string | null, act
     .bind(practiceId, userId, action, detail ?? null, ip(c)).run();
 }
 
+// Sliding-window D1 rate limiter (gracefully degrades if migration hasn't run yet).
+async function checkRateLimit(c: C, key: string, maxHits: number, windowSec: number): Promise<Response | null> {
+  const now = Math.floor(Date.now() / 1000);
+  const bucket = `${key}:${ip(c)}`;
+  try {
+    const row = await c.env.DB.prepare("SELECT hits, reset_at FROM rate_limits WHERE bucket=?").bind(bucket).first<any>();
+    if (!row || Number(row.reset_at) <= now) {
+      await c.env.DB.prepare("INSERT OR REPLACE INTO rate_limits (bucket,hits,reset_at) VALUES (?,1,?)").bind(bucket, now + windowSec).run();
+      return null;
+    }
+    if (Number(row.hits) >= maxHits) {
+      const retryAfter = Math.max(1, Number(row.reset_at) - now);
+      return c.json({ error: `Rate limit exceeded. Try again in ${retryAfter}s.` }, 429, { "retry-after": String(retryAfter) });
+    }
+    await c.env.DB.prepare("UPDATE rate_limits SET hits = hits + 1 WHERE bucket=?").bind(bucket).run();
+    return null;
+  } catch {
+    return null;
+  }
+}
+async function resetRateLimit(c: C, key: string) {
+  await c.env.DB.prepare("DELETE FROM rate_limits WHERE bucket=?").bind(`${key}:${ip(c)}`).run().catch(() => {});
+}
+
+// Shared net-balance calculator (accounts for prior paid invoice settlements across /api/summary, /api/billing/status, /api/billing/checkout).
+async function computePracticeBilling(db: D1Database, practiceId: string, bonusCents: number) {
+  const [split, paid] = await Promise.all([
+    db.prepare(
+      `SELECT COALESCE(SUM(CASE WHEN carc IN (${PREAUTH_CARCS.map(() => "?").join(",")}) THEN denied_cents END),0) pre,
+              COALESCE(SUM(CASE WHEN carc NOT IN (${PREAUTH_CARCS.map(() => "?").join(",")}) THEN denied_cents END),0) other
+       FROM claims WHERE practice_id=?`
+    ).bind(...PREAUTH_CARCS, ...PREAUTH_CARCS, practiceId).first<any>(),
+    db.prepare(
+      "SELECT COALESCE(SUM(amount_cents),0) paid_cents FROM billing_events WHERE practice_id=? AND status='paid' AND kind='invoice_settlement'"
+    ).bind(practiceId).first<any>().catch(() => ({ paid_cents: 0 })),
+  ]);
+  const base = feesAndCredit(split!.pre, split!.other, bonusCents);
+  const settled = Number(paid?.paid_cents || 0);
+  return {
+    preauth_denied_cents: split!.pre,
+    other_denied_cents: split!.other,
+    ...base,
+    paid_settlements_cents: settled,
+    amount_due_cents: Math.max(0, base.amount_due_cents - settled),
+  };
+}
+
+// Global security headers on every Worker response.
+app.use("*", async (c, next) => {
+  await next();
+  c.header("X-Frame-Options", "DENY");
+  c.header("X-Content-Type-Options", "nosniff");
+  c.header("Referrer-Policy", "strict-origin-when-cross-origin");
+  c.header("Permissions-Policy", "camera=(), microphone=(), geolocation=()");
+  c.header("Strict-Transport-Security", "max-age=31536000; includeSubDomains");
+});
+
 // Basic CSRF defence: state-changing requests must be same-origin.
 app.use("/api/*", async (c, next) => {
   if (!["GET", "HEAD", "OPTIONS"].includes(c.req.method)) {
     const origin = c.req.header("origin");
     const path = new URL(c.req.url).pathname;
-    const machine = path === "/api/ingest" || path === "/api/billing/webhook" || path.startsWith("/api/connect/");
+    const machine = path === "/api/ingest" || path === "/api/billing/webhook" || path === "/api/campaigns/webhook" || path.startsWith("/api/connect/");
     if (origin && new URL(origin).host !== new URL(c.req.url).host && !machine) return c.json({ error: "cross-origin request blocked" }, 403);
   }
   await next();
@@ -40,6 +97,7 @@ app.use("/api/*", async (c, next) => {
 
 // ---------- health ----------
 app.get("/api/health", async (c: C) => {
+  c.header("Access-Control-Allow-Origin", "*");
   const db = await c.env.DB.prepare("SELECT COUNT(*) n FROM d1_migrations").first<any>().catch(() => null);
   return c.json({
     ok: !!db,
@@ -54,6 +112,7 @@ app.get("/api/health", async (c: C) => {
     stripe_billing: !!c.env.STRIPE_SECRET_KEY,
     google_oauth: !!(c.env.GOOGLE_CLIENT_ID && c.env.GOOGLE_CLIENT_SECRET),
     resend_outbound: !!c.env.RESEND_API_KEY,
+    outbound_domain_verified: !!(c.env.OUTBOUND_FROM && !c.env.OUTBOUND_FROM.includes("onboarding@resend.dev")),
     mcp_url: new URL("/mcp", c.req.url).toString(),
   });
 });
@@ -67,10 +126,10 @@ app.get("/robots.txt", (c) => {
 app.get("/sitemap.xml", (c) => {
   const origin = new URL(c.req.url).origin;
   const urls = [
-    "/", "/protocol.html", "/denials", "/tools/835-decoder", "/tools/em-calculator",
+    "/", "/protocol", "/denials", "/tools/835-decoder", "/tools/em-calculator",
     ...VERTICAL_PAGES.map((v) => `/for/${v.slug}`),
     ...CARC_GUIDES.map((g) => `/denials/${g.slug}`),
-    "/signup.html", "/login.html",
+    "/signup", "/login",
   ];
   const xml = `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${urls
     .map((u) => `  <url><loc>${origin}${u}</loc><changefreq>weekly</changefreq><priority>${u === "/" ? "1.0" : u.startsWith("/for/") || u.startsWith("/tools/") ? "0.9" : "0.8"}</priority></url>`)
@@ -92,13 +151,14 @@ app.get("/tools/835-decoder", (c) => c.html(render835DecoderPage(new URL(c.req.u
 app.get("/tools/em-calculator", (c) => c.html(renderEmCalculatorPage(new URL(c.req.url).origin)));
 
 app.get("/llms.txt", (c) => {
+  c.header("Access-Control-Allow-Origin", "*");
   const origin = new URL(c.req.url).origin;
   return c.text(
     `# PROclaim MCP — Medical Context Protocol & Model\n\n` +
     `> We're not a feature, we're a category. AI-native infrastructure for medical claim verification, CMS-1500/UB-04 scrubbing, X12 835 remittance parsing, and denial recovery.\n\n` +
     `## Endpoints\n` +
     `- Website: ${origin}/\n` +
-    `- Protocol & Tool Specification: ${origin}/protocol.html\n` +
+    `- Protocol & Tool Specification: ${origin}/protocol\n` +
     `- Streamable HTTP MCP Server: POST ${origin}/mcp (Authorization: Bearer dop_...)\n` +
     `- MCP Discovery Manifest: ${origin}/.well-known/mcp.json\n` +
     `- Health Status: ${origin}/api/health\n` +
@@ -120,6 +180,7 @@ app.get("/llms.txt", (c) => {
 });
 
 app.get("/.well-known/mcp.json", (c) => {
+  c.header("Access-Control-Allow-Origin", "*");
   const origin = new URL(c.req.url).origin;
   return c.json({
     name: "PROclaim MCP",
@@ -127,8 +188,8 @@ app.get("/.well-known/mcp.json", (c) => {
     protocol: "model-context-protocol",
     transport: "streamable-http",
     endpoint: `${origin}/mcp`,
-    authentication: { type: "bearer", prefix: "dop_", setup_url: `${origin}/integrations.html#mcp` },
-    documentation_url: `${origin}/protocol.html`,
+    authentication: { type: "bearer", prefix: "dop_", setup_url: `${origin}/integrations#mcp` },
+    documentation_url: `${origin}/protocol`,
     health_url: `${origin}/api/health`,
     tools: [
       "precheck_visit", "scrub_claim", "get_summary", "list_claims", "get_claim",
@@ -151,6 +212,8 @@ app.get("/api/metrics/public", async (c: C) => {
 });
 
 app.post("/api/leads", async (c: C) => {
+  const limited = await checkRateLimit(c, "leads", 20, 600);
+  if (limited) return limited;
   const b = await c.req.json<any>().catch(() => ({}));
   const email = String(b.email ?? "").trim().toLowerCase().slice(0, 160);
   if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) return c.json({ error: "Enter a valid work email." }, 400);
@@ -204,6 +267,8 @@ const ALLOWED_EVENTS = new Set([
   "lead_submitted", "cta_click", "checkout_started", "referral_copy",
 ]);
 app.post("/api/events", async (c: C) => {
+  const limited = await checkRateLimit(c, "events", 120, 60);
+  if (limited) return limited;
   const b = await c.req.json<any>().catch(() => ({}));
   const ev = String(b.event ?? "").trim();
   if (!ALLOWED_EVENTS.has(ev)) return c.json({ error: "invalid event" }, 400);
@@ -244,6 +309,8 @@ const hipaaSigned = async (c: C) =>
   !!(await c.env.DB.prepare("SELECT 1 x FROM hipaa_forms WHERE practice_id=? AND form_version=?").bind(c.get("practice").id, FORM_VERSION).first());
 
 app.post("/api/auth/signup", async (c: C) => {
+  const limited = await checkRateLimit(c, "signup", 20, 600);
+  if (limited) return limited;
   const b = await c.req.json<any>().catch(() => ({}));
   const email = String(b.email ?? "").trim().toLowerCase();
   const name = String(b.name ?? "").trim();
@@ -284,7 +351,13 @@ app.post("/api/auth/login", async (c: C) => {
   const u = await c.env.DB.prepare("SELECT * FROM users WHERE email=?").bind(email).first<any>();
   // Hash even when user is missing to keep timing uniform.
   const { hash } = await hashPassword(String(b.password ?? ""), u?.password_salt);
-  if (!u || !safeEqual(hash, u.password_hash)) { await audit(c, u?.practice_id ?? null, u?.id ?? null, "login_failed"); return c.json({ error: "Incorrect email or password." }, 401); }
+  if (!u || !safeEqual(hash, u.password_hash)) {
+    const limited = await checkRateLimit(c, "login_fail", 15, 900);
+    await audit(c, u?.practice_id ?? null, u?.id ?? null, "login_failed");
+    if (limited) return limited;
+    return c.json({ error: "Incorrect email or password." }, 401);
+  }
+  await resetRateLimit(c, "login_fail");
   await startSession(c, u.id);
   await audit(c, u.practice_id, u.id, "login");
   return c.json({ ok: true });
@@ -546,7 +619,11 @@ app.post("/api/settings/password", async (c: C) => {
     if (!safeEqual(hash, row.password_hash)) return c.json({ error: "Current password is incorrect." }, 403);
   }
   const { hash, salt } = await hashPassword(nextPw);
-  await c.env.DB.prepare("UPDATE users SET password_hash=?, password_salt=?, auth_provider='password' WHERE id=?").bind(hash, salt, u.id).run();
+  await c.env.DB.batch([
+    c.env.DB.prepare("UPDATE users SET password_hash=?, password_salt=?, auth_provider='password' WHERE id=?").bind(hash, salt, u.id),
+    c.env.DB.prepare("DELETE FROM sessions WHERE user_id=?").bind(u.id),
+  ]);
+  await startSession(c, u.id);
   await audit(c, u.practice_id, u.id, "password_updated");
   return c.json({ ok: true });
 });
@@ -559,6 +636,14 @@ app.delete("/api/account", async (c: C) => {
   if (row.auth_provider !== "google") {
     const { hash } = await hashPassword(String(b.password ?? ""), row.password_salt);
     if (!safeEqual(hash, row.password_hash)) return c.json({ error: "Incorrect password." }, 403);
+  }
+  // Cancel any active Stripe subscription before deleting the practice so customers are never billed after deletion.
+  const prow = await c.env.DB.prepare("SELECT stripe_subscription_id FROM practices WHERE id=?").bind(p.id).first<any>();
+  if (prow?.stripe_subscription_id && c.env.STRIPE_SECRET_KEY) {
+    await fetch(`https://api.stripe.com/v1/subscriptions/${encodeURIComponent(prow.stripe_subscription_id)}`, {
+      method: "DELETE",
+      headers: { authorization: `Bearer ${c.env.STRIPE_SECRET_KEY}` },
+    }).catch(() => {});
   }
   // Remove stored files, then every row belonging to the practice (cascades).
   const bucket = c.env.FILES;
@@ -601,19 +686,19 @@ app.get("/api/summary", async (c: C) => {
   const files = await c.env.DB.prepare("SELECT COUNT(*) n FROM files WHERE practice_id=?").bind(p.id).first<any>();
   const toks = await c.env.DB.prepare("SELECT COUNT(*) n FROM api_tokens WHERE practice_id=?").bind(p.id).first<any>();
   const signed = await hipaaSigned(c);
-  const split = await c.env.DB.prepare(`SELECT COALESCE(SUM(CASE WHEN carc IN (${PREAUTH_CARCS.map(() => "?").join(",")}) THEN denied_cents END),0) pre, COALESCE(SUM(CASE WHEN carc NOT IN (${PREAUTH_CARCS.map(() => "?").join(",")}) THEN denied_cents END),0) other FROM claims WHERE practice_id=?`).bind(...PREAUTH_CARCS, ...PREAUTH_CARCS, p.id).first<any>();
+  const billing = await computePracticeBilling(c.env.DB, p.id, p.bonus_cents);
   return c.json({
-    billing: { preauth_denied_cents: split!.pre, other_denied_cents: split!.other, ...feesAndCredit(split!.pre, split!.other, p.bonus_cents) },
+    billing,
     by_status: by.results,
     total_denied_cents: by.results.reduce((s, r) => s + r.cents, 0),
     recovered_cents: by.results.filter((r) => r.status === "paid").reduce((s, r) => s + r.cents, 0),
     bonus_cents: p.bonus_cents, bonus_deadline: BONUS_DEADLINE,
     steps: [
       { key: "account", label: "Create your account", done: true, href: null },
-      { key: "hipaa", label: "Sign the HIPAA release form", done: signed, href: "/hipaa.html" },
-      { key: "connect", label: "Connect your EHR / practice management / billing system", done: conn!.n > 0, href: "/integrations.html" },
-      { key: "upload", label: "Upload your first denials", done: files!.n > 0, href: "/upload.html" },
-      { key: "ai", label: "Connect an AI assistant (MCP)", done: toks!.n > 0, href: "/integrations.html#mcp" },
+      { key: "hipaa", label: "Sign the HIPAA release form", done: signed, href: "/hipaa" },
+      { key: "connect", label: "Connect your EHR / practice management / billing system", done: conn!.n > 0, href: "/integrations" },
+      { key: "upload", label: "Upload your first denials", done: files!.n > 0, href: "/upload" },
+      { key: "ai", label: "Connect an AI assistant (MCP)", done: toks!.n > 0, href: "/integrations#mcp" },
     ],
   });
 });
@@ -826,8 +911,8 @@ app.post("/api/claimcheck", async (c: C) => {
   const claims: Claim[] = Array.isArray(body) ? body : body?.claims;
   if (!Array.isArray(claims) || !claims.length) return c.json({ error: "send { claims: [...] }" }, 400);
   if (claims.length > 200) return c.json({ error: "max 200 claims per request" }, 400);
-  const bad = claims.find((cl) => !cl || typeof cl.claim_id !== "string" || !["CMS-1500", "UB-04"].includes(cl.form) || !Array.isArray(cl.lines));
-  if (bad) return c.json({ error: "each claim needs claim_id, form (CMS-1500|UB-04), lines, claim_info, payer, subscriber, patient, billing_provider" }, 400);
+  const badClaim = claims.map((cl) => validateClaimInput(cl)).find(Boolean);
+  if (badClaim) return c.json({ error: `Invalid claim: ${badClaim}` }, 400);
   const out = checkClaimBatch(claims);
   await audit(c, c.get("practice").id, c.get("user").id, "claimcheck", `${out.claims} claims, ${out.claims_flagged} flagged`);
   return c.json(out);
@@ -835,6 +920,8 @@ app.post("/api/claimcheck", async (c: C) => {
 
 // ---------- public stateless synthetic demo endpoint (no storage, no PHI) ----------
 app.post("/api/demo/precheck", async (c: C) => {
+  const limited = await checkRateLimit(c, "demo", 60, 60);
+  if (limited) return limited;
   const b = await c.req.json<any>().catch(() => null);
   if (!b || typeof b.note !== "string" || !Array.isArray(b.billed) || !["new", "established"].includes(b.patient_type))
     return c.json({ error: "send { patient_type, billed, note, minutes?, diagnoses? }" }, 400);
@@ -851,14 +938,19 @@ app.post("/api/demo/precheck", async (c: C) => {
 });
 
 app.post("/api/demo/scrub", async (c: C) => {
+  const limited = await checkRateLimit(c, "demo", 60, 60);
+  if (limited) return limited;
   const b = await c.req.json<any>().catch(() => null);
   const claim = (b?.claim ?? b) as Claim;
-  if (!claim || typeof claim.claim_id !== "string" || !["CMS-1500", "UB-04"].includes(claim.form) || !Array.isArray(claim.lines) || claim.lines.length > 25)
-    return c.json({ error: "send a synthetic CMS-1500 or UB-04 claim object (max 25 lines)" }, 400);
+  const bad = validateClaimInput(claim);
+  if (bad || claim.lines.length > 25)
+    return c.json({ error: bad ? `Invalid synthetic claim: ${bad}` : "Demo claim supports max 25 lines" }, 400);
   return c.json({ synthetic_demo: true, stored: false, result: checkClaim({ ...claim, test_claim: true }) });
 });
 
 app.post("/api/demo/parse835", async (c: C) => {
+  const limited = await checkRateLimit(c, "demo", 60, 60);
+  if (limited) return limited;
   const b = await c.req.json<any>().catch(() => null);
   const edi = String(b?.edi_text ?? "");
   if (!edi.trim()) return c.json({ error: "Paste raw X12 835 text to decode." }, 400);
@@ -901,16 +993,11 @@ async function ensureStripeCustomer(env: Env, practice: { id: string; name: stri
 
 app.get("/api/billing/status", async (c: C) => {
   const p = c.get("practice");
-  const [prow, split, events] = await Promise.all([
+  const [prow, billing, events] = await Promise.all([
     c.env.DB.prepare("SELECT stripe_customer_id, stripe_subscription_id, billing_plan, payment_method_status FROM practices WHERE id=?").bind(p.id).first<any>(),
-    c.env.DB.prepare(
-      `SELECT COALESCE(SUM(CASE WHEN carc IN (${PREAUTH_CARCS.map(() => "?").join(",")}) THEN denied_cents END),0) pre,
-              COALESCE(SUM(CASE WHEN carc NOT IN (${PREAUTH_CARCS.map(() => "?").join(",")}) THEN denied_cents END),0) other
-       FROM claims WHERE practice_id=?`
-    ).bind(...PREAUTH_CARCS, ...PREAUTH_CARCS, p.id).first<any>(),
+    computePracticeBilling(c.env.DB, p.id, p.bonus_cents),
     c.env.DB.prepare("SELECT id, stripe_session_id, kind, amount_cents, currency, status, created_at FROM billing_events WHERE practice_id=? ORDER BY created_at DESC LIMIT 30").bind(p.id).all(),
   ]);
-  const bill = feesAndCredit(split!.pre, split!.other, p.bonus_cents);
   return c.json({
     stripe_configured: !!c.env.STRIPE_SECRET_KEY,
     stripe_customer_id: prow?.stripe_customer_id ?? null,
@@ -919,7 +1006,7 @@ app.get("/api/billing/status", async (c: C) => {
     payment_method_status: prow?.payment_method_status ?? "none",
     bonus_cents: p.bonus_cents,
     bonus_deadline: BONUS_DEADLINE,
-    billing: { preauth_denied_cents: split!.pre, other_denied_cents: split!.other, ...bill },
+    billing,
     plans: {
       priority_onboarding: { amount_cents: 49900, price_id: c.env.STRIPE_PRICE_ONBOARDING ?? null },
       enterprise_monthly: { amount_cents: 29900, interval: "month", price_id: c.env.STRIPE_PRICE_ENTERPRISE ?? null },
@@ -955,12 +1042,13 @@ app.post("/api/billing/checkout", async (c: C) => {
   const kind = b.kind === "enterprise_monthly" ? "enterprise_monthly"
     : b.kind === "priority_onboarding" ? "priority_onboarding"
     : "invoice_settlement";
-  const split = await c.env.DB.prepare(
-    `SELECT COALESCE(SUM(CASE WHEN carc IN (${PREAUTH_CARCS.map(() => "?").join(",")}) THEN denied_cents END),0) pre,
-            COALESCE(SUM(CASE WHEN carc NOT IN (${PREAUTH_CARCS.map(() => "?").join(",")}) THEN denied_cents END),0) other
-     FROM claims WHERE practice_id=?`
-  ).bind(...PREAUTH_CARCS, ...PREAUTH_CARCS, p.id).first<any>();
-  const bill = feesAndCredit(split!.pre, split!.other, p.bonus_cents);
+  if (kind === "enterprise_monthly") {
+    const prow = await c.env.DB.prepare("SELECT billing_plan FROM practices WHERE id=?").bind(p.id).first<any>();
+    if (prow?.billing_plan === "enterprise_monthly") {
+      return c.json({ error: "Your Enterprise Protocol Plan is already active — manage it in the Stripe Billing Portal." }, 409);
+    }
+  }
+  const bill = await computePracticeBilling(c.env.DB, p.id, p.bonus_cents);
   const amountCents = kind === "enterprise_monthly" ? 29900 : kind === "priority_onboarding" ? 49900 : bill.amount_due_cents;
   if (amountCents < 100) return c.json({ error: "No balance due right now — your protocol credit covers current fees." }, 400);
   if (!c.env.STRIPE_SECRET_KEY) {
@@ -1359,10 +1447,33 @@ app.post("/api/campaigns/:id/send-now", async (c: C) => {
   const camp = await c.env.DB.prepare("SELECT id FROM campaigns WHERE id=? AND practice_id=?").bind(cid, p.id).first();
   if (!camp) return c.json({ error: "not found" }, 404);
   const b = await c.req.json<any>().catch(() => ({}));
+  if (!b.dry_run && (!c.env.OUTBOUND_FROM || c.env.OUTBOUND_FROM.includes("onboarding@resend.dev"))) {
+    return c.json({
+      error: "Verified sending domain required before external sends: verify your domain in Resend and run `npx wrangler secret put OUTBOUND_FROM` (use Dry-Run Preview or Send Test Email meanwhile).",
+    }, 412);
+  }
   const res = await processDueCampaignSends(c.env, new URL(c.req.url).origin, {
     campaignId: cid, dryRun: !!b.dry_run, maxSends: Math.min(50, Math.max(1, Number(b.limit) || 25)),
   });
   return c.json({ ok: true, ...res });
+});
+
+// Resend bounce & complaint auto-suppression webhook (protects sender reputation automatically)
+app.post("/api/campaigns/webhook", async (c: C) => {
+  const ev = await c.req.json<any>().catch(() => null);
+  const type = String(ev?.type ?? "");
+  const recipients: string[] = Array.isArray(ev?.data?.to) ? ev.data.to : ev?.data?.to ? [String(ev.data.to)] : [];
+  if ((type === "email.bounced" || type === "email.complained") && recipients.length) {
+    for (const rawEmail of recipients) {
+      const em = String(rawEmail).trim().toLowerCase();
+      if (!em) continue;
+      await c.env.DB.batch([
+        c.env.DB.prepare("INSERT OR IGNORE INTO unsubscribes (email,reason) VALUES (?,?)").bind(em, type),
+        c.env.DB.prepare("UPDATE campaign_prospects SET status=? WHERE email=?").bind(type === "email.bounced" ? "bounced" : "unsubscribed", em),
+      ]);
+    }
+  }
+  return c.json({ received: true });
 });
 
 app.post("/api/campaigns/:id/test-email", async (c: C) => {
@@ -1599,7 +1710,16 @@ export default {
   fetch: app.fetch,
   async scheduled(_event: ScheduledEvent, env: Env, ctx: ExecutionContext) {
     ctx.waitUntil((async () => {
-      await processDueCampaignSends(env, "https://proclaim.zvalos.workers.dev", { maxSends: 100 });
+      // Automatic GC of expired sessions and rate-limit buckets
+      const nowSec = Math.floor(Date.now() / 1000);
+      await env.DB.batch([
+        env.DB.prepare("DELETE FROM sessions WHERE expires_at <= ?").bind(new Date().toISOString()),
+        env.DB.prepare("DELETE FROM rate_limits WHERE reset_at <= ?").bind(nowSec),
+      ]).catch(() => {});
+      // Only run live external drip when a verified sending domain is configured in OUTBOUND_FROM
+      if (env.OUTBOUND_FROM && !env.OUTBOUND_FROM.includes("onboarding@resend.dev")) {
+        await processDueCampaignSends(env, "https://proclaim.zvalos.workers.dev", { maxSends: 100 });
+      }
       // Rotating daily 2-state CMS NPPES refresh to keep the 50-state Ideal Client DB continuously fresh
       const dayIdx = Math.floor(Date.now() / 864e5) % US_STATES.length;
       const batchStates = [US_STATES[dayIdx], US_STATES[(dayIdx + 1) % US_STATES.length]];

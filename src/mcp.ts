@@ -1,5 +1,5 @@
 import type { Env } from "./lib";
-import { CLAIM_STATUSES, uid } from "./lib";
+import { CLAIM_STATUSES, uid, validateClaimInput } from "./lib";
 import { carcInfo, draftAppeal, parse835 } from "./eras";
 import { importDenials } from "./claims";
 import { precheckVisit, type Visit } from "./precheck";
@@ -101,8 +101,8 @@ async function callTool(env: Env, practiceId: string, practiceName: string, name
     }
     case "scrub_claim": {
       const claim = (a?.claim ?? a) as Claim;
-      if (!claim || typeof claim.claim_id !== "string" || !["CMS-1500", "UB-04"].includes(claim.form) || !Array.isArray(claim.lines))
-        return { ...text("Required: claim object with claim_id, form (CMS-1500|UB-04), lines, claim_info, payer, subscriber, patient, billing_provider"), isError: true };
+      const bad = validateClaimInput(claim);
+      if (bad) return { ...text(`Invalid claim: ${bad}`), isError: true };
       return text(checkClaim(claim));
     }
   }
@@ -126,7 +126,10 @@ export async function handleMcp(env: Env, practiceId: string, practiceName: stri
       return err(m.id, -32603, e?.message ?? "Internal error");
     }
   };
-  if (Array.isArray(body)) return (await Promise.all(body.map(one))).filter(Boolean);
+  if (Array.isArray(body)) {
+    if (body.length > 20) return [err(null, -32600, "Batch limit exceeded (max 20 JSON-RPC requests per batch)")];
+    return (await Promise.all(body.map(one))).filter(Boolean);
+  }
   return one(body);
 }
 void uid;

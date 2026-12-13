@@ -15,7 +15,10 @@
     "test:marketing": "node --experimental-strip-types scripts/marketing-ci-check.mjs",
     "verify:live": "node scripts/verify-live.mjs",
     "icp:build": "node --experimental-strip-types --no-warnings scripts/icp-pipeline.mjs",
-    "icp:sync": "npm run icp:build && npx wrangler d1 execute proclaim --remote --file=/tmp/proclaim-icp-seed.sql",
+    "icp:sync-crm": "node --experimental-strip-types --no-warnings scripts/sync-crm-to-icp.mjs && npx wrangler d1 execute proclaim --local --yes --file=/tmp/proclaim-crm-seed.sql && npx wrangler d1 execute proclaim --remote --yes --file=/tmp/proclaim-crm-seed.sql",
+    "icp:sync": "npm run icp:build && npx wrangler d1 execute proclaim --remote --yes --file=/tmp/proclaim-icp-seed.sql && npm run icp:sync-crm",
+    "audit:agents": "node scripts/audit-agents.mjs",
+    "audit:full": "npm run typecheck && npm run test:precheck && npm run test:synthetic && npm run test:marketing && npm run verify:live && npm run audit:agents",
     "release": "npm run typecheck && npm run test:precheck && npm run test:synthetic && npm run db:migrate:remote && npm run deploy && npm run verify:live"
   },
   "dependencies": { "hono": "^4.6.0" },

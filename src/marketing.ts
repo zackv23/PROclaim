@@ -311,11 +311,11 @@ ${jsonLd ? `<script type="application/ld+json">${JSON.stringify(jsonLd)}</script
     <a href="/tools/835-decoder">835 Decoder</a>
     <a href="/tools/em-calculator">E/M Auditor</a>
     <a href="/for/urgent-care">Solutions</a>
-    <a href="/protocol.html">Protocol</a>
+    <a href="/protocol">Protocol</a>
   </nav>
   <div id="m-auth" style="display:flex;gap:8px;align-items:center">
-    <a class="btn btn-outline" href="/login.html">Log in</a>
-    <a class="btn btn-teal" href="/signup.html">Claim $5,000 Credit</a>
+    <a class="btn btn-outline" href="/login">Log in</a>
+    <a class="btn btn-teal" href="/signup">Claim $5,000 Credit</a>
   </div>
 </div></header>
 ${body}
@@ -335,7 +335,7 @@ ${body}
 const _qs=new URLSearchParams(location.search);
 if(_qs.get("ref"))localStorage.setItem("proclaim_ref",_qs.get("ref"));
 fetch("/api/events",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({event:"page_view",page:location.pathname,utm_source:_qs.get("utm_source")||"",utm_campaign:_qs.get("utm_campaign")||""}),keepalive:true}).catch(()=>{});
-fetch("/api/me",{credentials:"same-origin"}).then(r=>r.ok?r.json():null).then(d=>{if(!d||!d.user)return;const u=d.user,p=String(u.name||u.email||"U").trim().split(/\s+/).filter(Boolean),ini=p.length>=2?(p[0][0]+p[p.length-1][0]).toUpperCase():p[0].slice(0,2).toUpperCase(),e=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c])),slot=document.getElementById("m-auth");if(!slot)return;slot.innerHTML=\`<div class="profile-menu" id="mpm"><button class="profile-btn" id="mpb" type="button" aria-haspopup="menu" aria-expanded="false"><span class="profile-avatar">\${e(ini)}</span>▾</button><div class="profile-dropdown" id="mpd" role="menu" hidden><div class="profile-header"><strong>\${e(u.name)}</strong><small>\${e(u.email)}</small></div><a class="profile-item" href="/settings.html">Settings</a><a class="profile-item" href="/billing.html">Billing &amp; Invoices</a><a class="profile-item" href="/dashboard.html">Dashboard</a><a class="profile-item" href="/clients.html">Ideal Client DB</a><a class="profile-item" href="/campaigns.html">Email Campaigns</a><a class="profile-item" href="/growth.html">Growth &amp; Referrals</a><div class="profile-sep"></div><button class="profile-item danger" id="mpl" type="button">Log out</button></div></div>\`;const b=document.getElementById("mpb"),dr=document.getElementById("mpd"),w=document.getElementById("mpm");b.onclick=ev=>{ev.stopPropagation();dr.hidden=!dr.hidden;b.setAttribute("aria-expanded",String(!dr.hidden));};document.addEventListener("click",ev=>{if(!w.contains(ev.target)){dr.hidden=true;b.setAttribute("aria-expanded","false");}});document.getElementById("mpl").onclick=async()=>{await fetch("/api/auth/logout",{method:"POST",credentials:"same-origin"});location.reload();};}).catch(()=>{});
+fetch("/api/me",{credentials:"same-origin"}).then(r=>r.ok?r.json():null).then(d=>{if(!d||!d.user)return;const u=d.user,p=String(u.name||u.email||"U").trim().split(/\s+/).filter(Boolean),ini=p.length>=2?(p[0][0]+p[p.length-1][0]).toUpperCase():p[0].slice(0,2).toUpperCase(),e=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c])),slot=document.getElementById("m-auth");if(!slot)return;slot.innerHTML=\`<div class="profile-menu" id="mpm"><button class="profile-btn" id="mpb" type="button" aria-haspopup="menu" aria-expanded="false"><span class="profile-avatar">\${e(ini)}</span>▾</button><div class="profile-dropdown" id="mpd" role="menu" hidden><div class="profile-header"><strong>\${e(u.name)}</strong><small>\${e(u.email)}</small></div><a class="profile-item" href="/settings">Settings</a><a class="profile-item" href="/billing">Billing &amp; Invoices</a><a class="profile-item" href="/dashboard">Dashboard</a><a class="profile-item" href="/clients">Ideal Client DB</a><a class="profile-item" href="/campaigns">Email Campaigns</a><a class="profile-item" href="/growth">Growth &amp; Referrals</a><div class="profile-sep"></div><button class="profile-item danger" id="mpl" type="button">Log out</button></div></div>\`;const b=document.getElementById("mpb"),dr=document.getElementById("mpd"),w=document.getElementById("mpm");b.onclick=ev=>{ev.stopPropagation();dr.hidden=!dr.hidden;b.setAttribute("aria-expanded",String(!dr.hidden));};document.addEventListener("click",ev=>{if(!w.contains(ev.target)){dr.hidden=true;b.setAttribute("aria-expanded","false");}});document.getElementById("mpl").onclick=async()=>{await fetch("/api/auth/logout",{method:"POST",credentials:"same-origin"});location.reload();};}).catch(()=>{});
 ${extraScript}
 </script>
 </body>
@@ -365,7 +365,7 @@ export function renderDenialsIndex(origin: string) {
       <p class="lead">Root causes, pre-submission prevention rules, reconsideration appeal checklists, and exact MCP tool calls for the 12 most expensive payer denial codes.</p>
       <div style="display:flex;gap:10px;flex-wrap:wrap">
         <a class="btn btn-amber" href="/tools/835-decoder">Decode an X12 835 Free →</a>
-        <a class="btn btn-teal" href="/signup.html">Claim up to $5,000 Credit</a>
+        <a class="btn btn-teal" href="/signup">Claim up to $5,000 Credit</a>
       </div>
     </div></section>
     <main class="wrap sec">
@@ -375,7 +375,7 @@ export function renderDenialsIndex(origin: string) {
           <h2 style="color:#fff;margin-bottom:4px">Stop chasing CARC codes manually.</h2>
           <p>Connect Claude or your EHR to PROclaim MCP to scrub claims before submission and automate 835 appeals after. $0 upfront, up to $5,000 matching credit.</p>
         </div>
-        <a class="btn btn-amber" href="/signup.html">Get Protocol Access →</a>
+        <a class="btn btn-amber" href="/signup">Get Protocol Access →</a>
       </div>
     </main>`,
   });
@@ -411,7 +411,7 @@ export function renderCarcGuide(g: CarcGuide, origin: string) {
       <p class="lead">${h(g.summary)}</p>
       <div style="display:flex;gap:10px;flex-wrap:wrap">
         <a class="btn btn-amber" href="/tools/835-decoder">Paste 835 &amp; Auto-Draft Appeal →</a>
-        <a class="btn btn-teal" href="/signup.html?utm_source=seo&utm_campaign=${h(g.slug)}">Automate CARC ${h(g.code)} Recovery ($0 Upfront)</a>
+        <a class="btn btn-teal" href="/signup?utm_source=seo&utm_campaign=${h(g.slug)}">Automate CARC ${h(g.code)} Recovery ($0 Upfront)</a>
       </div>
     </div></section>
     <main class="wrap sec">
@@ -448,7 +448,7 @@ Authorization: Bearer dop_&lt;your-token&gt;
           <h2 style="color:#fff;margin-bottom:4px">Recover CARC ${h(g.code)} denials automatically.</h2>
           <p>3% on denied pre-auth claims (CARC 15/197/198) + ⅓ on all other denials, matched dollar-for-dollar with up to $5,000 in year-end credit.</p>
         </div>
-        <a class="btn btn-amber" href="/signup.html?utm_source=seo&utm_campaign=${h(g.slug)}">Claim up to $5,000 Credit →</a>
+        <a class="btn btn-amber" href="/signup?utm_source=seo&utm_campaign=${h(g.slug)}">Claim up to $5,000 Credit →</a>
       </div>
 
       <h2 style="margin-top:36px">More CARC Denial Playbooks</h2>
@@ -474,7 +474,7 @@ export function renderVerticalPage(v: VerticalPage, origin: string) {
       <h1>${h(v.headline)}</h1>
       <p class="lead">${h(v.subhead)}</p>
       <div style="display:flex;gap:12px;flex-wrap:wrap">
-        <a class="btn btn-amber" href="/signup.html?doctors=${v.defaultDoctors}&utm_source=vertical&utm_campaign=${h(v.slug)}">${h(v.ctaLabel)}</a>
+        <a class="btn btn-amber" href="/signup?doctors=${v.defaultDoctors}&utm_source=vertical&utm_campaign=${h(v.slug)}">${h(v.ctaLabel)}</a>
         <a class="btn btn-teal" href="/#live-model">Test Live Model</a>
         <a class="btn btn-outline" href="/#roi">Calculate Practice ROI</a>
       </div>
@@ -490,7 +490,7 @@ export function renderVerticalPage(v: VerticalPage, origin: string) {
           <span class="pill">Verified Benchmark</span>
           <div style="font-family:var(--ff-serif);font-size:3.2rem;color:var(--teal);line-height:1;margin:10px 0">${h(v.proofStat)}</div>
           <p style="color:var(--sub);margin-bottom:20px">${h(v.proofLabel)}</p>
-          <a class="btn btn-teal" href="/signup.html?doctors=${v.defaultDoctors}&utm_source=vertical&utm_campaign=${h(v.slug)}">${h(v.ctaLabel)}</a>
+          <a class="btn btn-teal" href="/signup?doctors=${v.defaultDoctors}&utm_source=vertical&utm_campaign=${h(v.slug)}">${h(v.ctaLabel)}</a>
         </div>
       </div>
     </main>`,
@@ -540,7 +540,7 @@ export function render835DecoderPage(origin: string) {
           <h2 style="color:#fff;margin-bottom:4px">Automate this for every 835 your practice receives.</h2>
           <p>Push 835 remittances via EZ Quick Connect or Claude MCP, track appeals to payment, and claim up to $5,000 in matched credit through Dec 31.</p>
         </div>
-        <a class="btn btn-amber" href="/signup.html?utm_source=tool&utm_campaign=835_decoder">Claim up to $5,000 Credit →</a>
+        <a class="btn btn-amber" href="/signup?utm_source=tool&utm_campaign=835_decoder">Claim up to $5,000 Credit →</a>
       </div>
     </main>`,
     extraScript: `
@@ -584,7 +584,7 @@ export function renderEmCalculatorPage(origin: string) {
       <p class="lead">Compare any synthetic visit note against billed CPT codes. PROclaim's deterministic Medical Context Model flags under-coding, over-coding, missed in-clinic add-ons, and missing Modifier 25 — quoting the exact chart text behind every flag.</p>
       <div style="display:flex;gap:10px;flex-wrap:wrap">
         <a class="btn btn-teal" href="/#live-model">Open Full Dual Sandbox (Note + CMS-1500/UB-04) →</a>
-        <a class="btn btn-amber" href="/signup.html?utm_source=tool&utm_campaign=em_calculator">Connect via MCP ($0 Upfront)</a>
+        <a class="btn btn-amber" href="/signup?utm_source=tool&utm_campaign=em_calculator">Connect via MCP ($0 Upfront)</a>
       </div>
     </div></section>
     <main class="wrap sec">

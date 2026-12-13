@@ -30,7 +30,10 @@ jobs:
           ICP_STATES: ${{ inputs.states }}
           ICP_PER_STATE: ${{ inputs.per_state || '8' }}
           ICP_SQL_OUT: /tmp/proclaim-icp-seed.sql
-        run: npm run icp:build
+        run: |
+          npm run icp:build
+          node --experimental-strip-types --no-warnings scripts/sync-crm-to-icp.mjs
+          cat /tmp/proclaim-crm-seed.sql >> /tmp/proclaim-icp-seed.sql
       - name: Check Cloudflare API token availability
         id: cf
         env:

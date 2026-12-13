@@ -46,7 +46,7 @@
 (async () => {
   const u = await me();
   if (!u) return;
-  nav(u.user, "/billing.html");
+  nav(u.user, "/billing");
   const qs = new URLSearchParams(location.search);
   if (qs.get("paid") === "1") show(banner, "Payment completed via Stripe — thank you! Your account and invoice ledger are updated.", "ok");
   if (qs.get("setup") === "1") show(banner, "Payment method saved securely on Stripe ($0 charged today).", "ok");
@@ -86,10 +86,17 @@
       if (url) location.href = url;
     } catch (x) { show(err, x.message, "err"); }
   };
+  const entBtn = document.getElementById("btn-ent");
+  if (s.billing_plan === "enterprise_monthly") {
+    entBtn.textContent = "✓ Current Plan: Enterprise ($299/mo) — Manage in Stripe Portal";
+    entBtn.className = "btn ghost sm";
+    entBtn.onclick = () => go("/api/billing/portal", {});
+  } else {
+    entBtn.onclick = () => go("/api/billing/checkout", { kind: "enterprise_monthly" });
+  }
   document.getElementById("btn-setup").onclick = () => go("/api/billing/setup-payment", {});
   document.getElementById("btn-due").onclick = () => go("/api/billing/checkout", { kind: "invoice_settlement" });
   document.getElementById("btn-onboard").onclick = () => go("/api/billing/checkout", { kind: "priority_onboarding" });
-  document.getElementById("btn-ent").onclick = () => go("/api/billing/checkout", { kind: "enterprise_monthly" });
   document.getElementById("btn-portal").onclick = () => go("/api/billing/portal", {});
   document.getElementById("btn-portal-2").onclick = () => go("/api/billing/portal", {});
 })();

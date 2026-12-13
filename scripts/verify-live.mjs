@@ -11,32 +11,36 @@ const check = async (name, fn) => {
   }
 };
 
-await check("GET / (200 + brand + tagline + $5,000)", async () => {
+await check("GET / (200 + brand + tagline + $5,000 + security headers)", async () => {
   const r = await fetch(base + "/");
   const t = await r.text();
-  return r.status === 200 && /PROclaim MCP/.test(t) && /category/i.test(t) && /\$5,000/.test(t);
+  return r.status === 200 && /PROclaim MCP/.test(t) && /category/i.test(t) && /\$5,000/.test(t) &&
+    r.headers.get("x-frame-options") === "DENY" && r.headers.get("x-content-type-options") === "nosniff";
 });
-await check("GET /protocol.html + /settings.html (200)", async () => {
-  const [p, s] = await Promise.all([fetch(base + "/protocol.html"), fetch(base + "/settings.html")]);
-  const [pt, st] = await Promise.all([p.text(), s.text()]);
-  return p.status === 200 && /precheck_visit/.test(pt) && /scrub_claim/.test(pt) && s.status === 200 && /Settings — PROclaim MCP/.test(st);
+await check("Canonical extensionless routes return 200 with zero 307 redirects", async () => {
+  const paths = ["/protocol", "/login", "/signup", "/settings", "/billing"];
+  const rs = await Promise.all(paths.map((u) => fetch(base + u, { redirect: "manual" })));
+  return rs.every((r) => r.status === 200);
 });
 await check("GET /og-card.jpg (200 image)", async () => {
   const r = await fetch(base + "/og-card.jpg");
   return r.status === 200 && (r.headers.get("content-type") || "").startsWith("image/");
 });
-await check("GET /robots.txt + /sitemap.xml + /llms.txt + /.well-known/mcp.json", async () => {
+await check("GET /robots.txt + /sitemap.xml + /llms.txt + /.well-known/mcp.json (CORS)", async () => {
   const [rb, sm, lm, mc] = await Promise.all([
     fetch(base + "/robots.txt"), fetch(base + "/sitemap.xml"),
     fetch(base + "/llms.txt"), fetch(base + "/.well-known/mcp.json"),
   ]);
   const mj = await mc.json();
-  return rb.status === 200 && sm.status === 200 && lm.status === 200 && mc.status === 200 && mj.tools?.length === 10;
+  return rb.status === 200 && sm.status === 200 && lm.status === 200 && mc.status === 200 &&
+    mc.headers.get("access-control-allow-origin") === "*" && mj.tools?.length === 10;
 });
-await check("GET /api/health (ok + DB + 10 tools + encryption + live Stripe + Google OAuth + Resend)", async () => {
+await check("GET /api/health (ok + DB + 10 tools + encryption + live Stripe + Google OAuth + Resend + headers)", async () => {
   const r = await fetch(base + "/api/health");
   const j = await r.json();
-  return r.status === 200 && j.ok === true && j.database === "ok" && j.mcp_tools === 10 && j.credential_encryption === true && j.stripe_billing === true && j.google_oauth === true && j.resend_outbound === true;
+  return r.status === 200 && r.headers.get("x-frame-options") === "DENY" && r.headers.get("access-control-allow-origin") === "*" &&
+    j.ok === true && j.database === "ok" && j.mcp_tools === 10 && j.credential_encryption === true &&
+    j.stripe_billing === true && j.google_oauth === true && j.resend_outbound === true && typeof j.outbound_domain_verified === "boolean";
 });
 await check("GET /api/auth/google (302 to accounts.google.com with PKCE S256)", async () => {
   const r = await fetch(base + "/api/auth/google", { redirect: "manual" });
@@ -92,4 +96,12 @@ await check("POST /api/demo/scrub (live CMS-1500 scrubber)", async () => {
   });
   const j = await r.json();
   return r.status === 200 && j.result?.flags?.length === 0;
+});
+await check("POST /api/demo/scrub rejects malformed claim with 400", async () => {
+  const r = await fetch(base + "/api/demo/scrub", {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ claim: { form: "CMS-1500" } }),
+  });
+  return r.status === 400;
 });

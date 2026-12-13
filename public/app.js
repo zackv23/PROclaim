@@ -21,7 +21,7 @@ async function api(path, opts = {}) {
 function show(el, text, kind = "err") { el.className = "msg " + kind; el.textContent = text; el.hidden = false; }
 async function me({ required = true } = {}) {
   try { return await api("/api/me"); }
-  catch (e) { if (required && e.status === 401) location.href = "/login.html?next=" + encodeURIComponent(location.pathname + location.hash); return null; }
+  catch (e) { if (required && e.status === 401) location.href = "/login?next=" + encodeURIComponent(location.pathname + location.hash); return null; }
 }
 
 function userInitials(user) {
@@ -30,9 +30,11 @@ function userInitials(user) {
   return parts[0].slice(0, 2).toUpperCase();
 }
 
+const normPath = (p) => String(p || "/").replace(/\.html$/, "") || "/";
+
 function profileMenuHtml(user, here) {
   const initials = esc(userInitials(user));
-  const cur = (p) => (here === p ? ' aria-current="page"' : "");
+  const cur = (p) => (normPath(here) === normPath(p) ? ' aria-current="page"' : "");
   return `<div class="profile-menu" id="pmenu">
     <button class="profile-btn" id="pbtn" type="button" aria-haspopup="menu" aria-expanded="false" aria-label="User menu">
       <span class="profile-avatar" aria-hidden="true">${initials}</span>
@@ -43,39 +45,39 @@ function profileMenuHtml(user, here) {
         <strong>${esc(user.name)}</strong>
         <small>${esc(user.email)}</small>
       </div>
-      <a class="profile-item" role="menuitem" href="/settings.html"${cur("/settings.html")}>
+      <a class="profile-item" role="menuitem" href="/settings"${cur("/settings")}>
         <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
         Settings
       </a>
-      <a class="profile-item" role="menuitem" href="/billing.html"${cur("/billing.html")}>
+      <a class="profile-item" role="menuitem" href="/billing"${cur("/billing")}>
         <svg viewBox="0 0 24 24"><rect x="1" y="4" width="22" height="16" rx="2"/><line x1="1" y1="10" x2="23" y2="10"/></svg>
         Billing &amp; Invoices
       </a>
-      <a class="profile-item" role="menuitem" href="/dashboard.html"${cur("/dashboard.html")}>
+      <a class="profile-item" role="menuitem" href="/dashboard"${cur("/dashboard")}>
         <svg viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="9"/><rect x="14" y="3" width="7" height="5"/><rect x="14" y="12" width="7" height="9"/><rect x="3" y="16" width="7" height="5"/></svg>
         Dashboard
       </a>
-      <a class="profile-item" role="menuitem" href="/growth.html"${cur("/growth.html")}>
+      <a class="profile-item" role="menuitem" href="/growth"${cur("/growth")}>
         <svg viewBox="0 0 24 24"><polyline points="23 6 13.5 15.5 8.5 10.5 1 18"/><polyline points="17 6 23 6 23 12"/></svg>
         Growth &amp; Referrals
       </a>
-      <a class="profile-item" role="menuitem" href="/campaigns.html"${cur("/campaigns.html")}>
+      <a class="profile-item" role="menuitem" href="/campaigns"${cur("/campaigns")}>
         <svg viewBox="0 0 24 24"><path d="M4 4h16c1.1 0 2 .9 2 2v12c0 1.1-.9 2-2 2H4c-1.1 0-2-.9-2-2V6c0-1.1.9-2 2-2z"/><polyline points="22,6 12,13 2,6"/></svg>
         Email Campaigns (7-Touch)
       </a>
-      <a class="profile-item" role="menuitem" href="/clients.html"${cur("/clients.html")}>
+      <a class="profile-item" role="menuitem" href="/clients"${cur("/clients")}>
         <svg viewBox="0 0 24 24"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
         Ideal Client DB (50 States)
       </a>
-      <a class="profile-item" role="menuitem" href="/integrations.html"${cur("/integrations.html")}>
+      <a class="profile-item" role="menuitem" href="/integrations"${cur("/integrations")}>
         <svg viewBox="0 0 24 24"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg>
         Integrations &amp; MCP
       </a>
-      <a class="profile-item" role="menuitem" href="/hipaa.html"${cur("/hipaa.html")}>
+      <a class="profile-item" role="menuitem" href="/hipaa"${cur("/hipaa")}>
         <svg viewBox="0 0 24 24"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
         HIPAA &amp; BAA
       </a>
-      <a class="profile-item" role="menuitem" href="/account.html"${cur("/account.html")}>
+      <a class="profile-item" role="menuitem" href="/account"${cur("/account")}>
         <svg viewBox="0 0 24 24"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
         Account &amp; Security
       </a>
@@ -107,12 +109,12 @@ function wireProfileMenu() {
 
 function nav(user, here) {
   const links = user
-    ? [["/dashboard.html", "Dashboard"], ["/upload.html", "Upload denials"], ["/integrations.html", "Integrations & AI"], ["/hipaa.html", "HIPAA form"]]
-    : [["/protocol.html", "Protocol"], ["/#pricing", "Pricing"], ["/login.html", "Log in"]];
+    ? [["/dashboard", "Dashboard"], ["/upload", "Upload denials"], ["/integrations", "Integrations & AI"], ["/hipaa", "HIPAA form"]]
+    : [["/protocol", "Protocol"], ["/#pricing", "Pricing"], ["/login", "Log in"]];
   document.getElementById("nav").innerHTML =
     `<a class="logo" href="/"><b>PRO</b>claim <span class="pill" style="font-size:.7rem;vertical-align:middle">MCP</span></a><nav aria-label="Main">` +
-    links.map(([h, t]) => `<a href="${h}" ${here === h ? 'aria-current="page"' : ""}>${t}</a>`).join("") + `</nav>` +
-    (user ? profileMenuHtml(user, here) : `<a class="btn sm" href="/signup.html">Sign up</a>`);
+    links.map(([h, t]) => `<a href="${h}" ${normPath(here) === normPath(h) ? 'aria-current="page"' : ""}>${t}</a>`).join("") + `</nav>` +
+    (user ? profileMenuHtml(user, here) : `<a class="btn sm" href="/signup">Sign up</a>`);
   if (user) wireProfileMenu();
 }
 

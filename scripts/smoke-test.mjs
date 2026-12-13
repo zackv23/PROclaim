@@ -8,7 +8,7 @@ const call = async (path, { method = "GET", body, headers = {}, raw } = {}) => {
   const r = await fetch(base + path, { method, headers: h, body: b });
   const sc = r.headers.get("set-cookie"); if (sc) cookie = sc.split(";")[0];
   const t = await r.text(); let j; try { j = JSON.parse(t) } catch { j = t }
-  return { status: r.status, j };
+  return { status: r.status, j, headers: r.headers };
 };
 const ok = (n, c, d) => { console.log((c ? "PASS " : "FAIL ") + n + (c ? "" : "  -> " + JSON.stringify(d))); if (!c) process.exitCode = 1; };
 const email = `t${Date.now()}@example.com`, pw = "correct-horse-battery";
@@ -16,12 +16,13 @@ const edi = "ISA*00*          *00*          *ZZ*PAYERID        *ZZ*PROVIDERID   
 
 // Public marketing, SEO, AEO, agent discovery & live demo endpoints
 let r = await call("/"); ok("hero page", r.status === 200 && /\$5,000/.test(r.j) && /PROclaim MCP/.test(r.j));
-r = await call("/api/health"); ok("health endpoint", r.status === 200 && r.j.ok === true && r.j.mcp_tools === 10, r.j);
+r = await call("/api/health");
+ok("health endpoint + security headers + CORS", r.status === 200 && r.j.ok === true && r.j.mcp_tools === 10 && r.headers.get("x-frame-options") === "DENY" && r.headers.get("x-content-type-options") === "nosniff" && r.headers.get("access-control-allow-origin") === "*", r.j);
 r = await call("/api/auth/providers"); ok("auth providers endpoint", r.status === 200 && r.j.password === true && typeof r.j.google === "boolean", r.j);
 r = await call("/login.html"); ok("login page has Google button", r.status === 200 && /Continue with Google/.test(r.j));
 r = await call("/signup.html"); ok("signup page has Google button", r.status === 200 && /Continue with Google/.test(r.j));
 r = await call("/settings.html"); ok("settings page served", r.status === 200 && /Settings — PROclaim MCP/.test(r.j));
-r = await call("/app.js"); ok("profile menu dropdown has Settings link", r.status === 200 && /profile-dropdown/.test(r.j) && /\/settings\.html/.test(r.j));
+r = await call("/app.js"); ok("profile menu dropdown has Settings link", r.status === 200 && /profile-dropdown/.test(r.j) && /\/settings"/.test(r.j));
 r = await call("/robots.txt"); ok("robots.txt", r.status === 200 && /Sitemap:/.test(r.j));
 r = await call("/sitemap.xml"); ok("sitemap.xml has 20+ SEO URLs", r.status === 200 && (r.j.match(/<url>/g) || []).length >= 20);
 r = await call("/denials"); ok("CARC denials hub", r.status === 200 && /CARC 197/.test(r.j));
@@ -39,7 +40,7 @@ r = await fetch(base + "/api/track/click/test-smoke?u=" + encodeURIComponent(bas
 r = await call("/api/demo/parse835", { method: "POST", body: { edi_text: edi } });
 ok("demo parse835 decodes 2 denials + appeal", r.status === 200 && r.j.denials?.length === 2 && r.j.total_denied_cents === 77000 && r.j.sample_appeals?.length === 2, r.j);
 r = await call("/llms.txt"); ok("llms.txt", r.status === 200 && /PROclaim MCP/.test(r.j));
-r = await call("/.well-known/mcp.json"); ok(".well-known/mcp.json", r.status === 200 && r.j.tools?.length === 10, r.j);
+r = await call("/.well-known/mcp.json"); ok(".well-known/mcp.json + CORS", r.status === 200 && r.j.tools?.length === 10 && r.headers.get("access-control-allow-origin") === "*", r.j);
 r = await fetch(base + "/og-card.jpg"); ok("og-card.jpg served", r.status === 200 && Number(r.headers.get("content-length") || 1) > 0);
 r = await call("/api/metrics/public"); ok("public metrics", r.status === 200 && r.j.synthetic_benchmark?.exact_match_pct === 100, r.j);
 r = await call("/api/events", { method: "POST", body: { event: "page_view", page: "/", utm_source: "smoke" } }); ok("funnel event logged", r.status === 200 && r.j.ok);
@@ -65,6 +66,8 @@ ok("demo scrub clean claim passes 0 flags", r.status === 200 && r.j.result?.flag
 const badClaim = { ...cleanClaim, claim_id: "SYN-SMOKE-BAD", lines: [cleanClaim.lines[0], { ...cleanClaim.lines[1], modifiers: [] }] };
 r = await call("/api/demo/scrub", { method: "POST", body: { claim: badClaim } });
 ok("demo scrub catches missing QW", r.status === 200 && r.j.result?.flags?.some((f) => f.rule === "missing_qw"), r.j);
+r = await call("/api/demo/scrub", { method: "POST", body: { claim: { form: "CMS-1500" } } });
+ok("demo scrub rejects malformed claim with 400", r.status === 400 && /required|invalid/i.test(r.j.error || ""), r.j);
 
 // Authenticated practice workflow + HIPAA gate + MCP (10 tools)
 r = await call("/api/summary"); ok("auth required", r.status === 401);
@@ -91,7 +94,13 @@ const unsubTok = r.j.prospects?.[0]?.unsub_token;
 r = await call(`/unsubscribe/${unsubTok}`); ok("CAN-SPAM 1-click unsubscribe", r.status === 200 && /unsubscribed/i.test(r.j));
 r = await call(`/api/campaigns/${campId}/send-now`, { method: "POST", body: { dry_run: true } });
 ok("unsubscribed prospect suppressed automatically", r.status === 200 && r.j.dry_run === 1, r.j);
-r = await call("/api/icp/summary"); ok("ICP summary endpoint", r.status === 200 && r.j.totals && Array.isArray(r.j.by_tier), r.j);
+r = await call(`/api/campaigns/${campId}/send-now`, { method: "POST", body: { dry_run: false } });
+ok("live send blocked with 412 when OUTBOUND_FROM unverified", r.status === 412 && /OUTBOUND_FROM/i.test(r.j.error || ""), r.j);
+r = await call("/api/campaigns/webhook", { method: "POST", body: { type: "email.bounced", data: { to: [`lead2-${ts}@example.com`] } } });
+ok("Resend bounce webhook accepted", r.status === 200 && r.j.received === true, r.j);
+r = await call(`/api/campaigns/${campId}/send-now`, { method: "POST", body: { dry_run: true } });
+ok("bounced prospect suppressed automatically on next run", r.status === 200 && r.j.dry_run === 0, r.j);
+r = await call("/api/icp/summary"); ok("ICP summary endpoint includes synced CRM emails (>=24)", r.status === 200 && r.j.totals && Number(r.j.totals.has_email) >= 24 && Array.isArray(r.j.by_tier), r.j);
 r = await call("/api/icp/clients?limit=5"); ok("ICP clients listing", r.status === 200 && Array.isArray(r.j.clients), r.j);
 if (r.j.clients?.[0]) {
   const testNpi = r.j.clients[0].npi;
@@ -138,12 +147,22 @@ r = await mcp({ jsonrpc: "2.0", id: 4, method: "tools/call", params: { name: "pr
 ok("mcp precheck_visit flags over_coded", JSON.parse(r.j.result.content[0].text).flags?.some((f) => f.type === "over_coded"), r);
 r = await mcp({ jsonrpc: "2.0", id: 5, method: "tools/call", params: { name: "scrub_claim", arguments: { claim: badClaim } } });
 ok("mcp scrub_claim flags missing_qw", JSON.parse(r.j.result.content[0].text).flags?.some((f) => f.rule === "missing_qw"), r);
+const bigBatch = Array.from({ length: 21 }, (_, i) => ({ jsonrpc: "2.0", id: i + 1, method: "tools/list" }));
+r = await mcp(bigBatch);
+ok("mcp batch >20 capped cleanly (-32600)", (r.status === 200 || r.status === 400) && (r.j[0]?.error?.code === -32600 || r.j.error?.code === -32600), r.j);
 cookie = saved;
+const oldCookie = saved;
+const newPw = "rotated-horse-battery-2";
+r = await call("/api/settings/password", { method: "POST", body: { current_password: pw, new_password: newPw } });
+ok("password update rotates session cookie", r.status === 200 && cookie !== oldCookie, r.j);
+const staleCheck = await fetch(base + "/api/me", { headers: { cookie: oldCookie } });
+ok("old session invalidated after password change", staleCheck.status === 401);
+r = await call("/api/me"); ok("new session valid after password change", r.status === 200 && r.j.user?.email === email);
 r = await call("/api/auth/logout", { method: "POST" }); ok("logout", r.status === 200);
 r = await call("/api/me"); ok("session gone after logout", r.status === 401);
 r = await call("/api/auth/login", { method: "POST", body: { email, password: "wrong-password-xx" } }); ok("bad login rejected", r.status === 401);
-r = await call("/api/auth/login", { method: "POST", body: { email, password: pw } }); ok("login", r.status === 200);
+r = await call("/api/auth/login", { method: "POST", body: { email, password: newPw } }); ok("login with rotated password", r.status === 200);
 r = await call("/api/account", { method: "DELETE", body: { password: "nope", confirm: "DELETE" } }); ok("delete needs correct password", r.status === 403);
-r = await call("/api/account", { method: "DELETE", body: { password: pw, confirm: "DELETE" } }); ok("delete account", r.status === 200, r);
-r = await call("/api/auth/login", { method: "POST", body: { email, password: pw } }); ok("login fails after delete", r.status === 401);
+r = await call("/api/account", { method: "DELETE", body: { password: newPw, confirm: "DELETE" } }); ok("delete account", r.status === 200, r);
+r = await call("/api/auth/login", { method: "POST", body: { email, password: newPw } }); ok("login fails after delete", r.status === 401);
 r = await call("/mcp", { method: "POST", headers: { authorization: "Bearer " + tok }, body: { jsonrpc: "2.0", id: 1, method: "tools/list" } }); ok("mcp token dead after delete", r.status === 401);

@@ -126,6 +126,24 @@ export async function verifyStripeSignature(payload: string, sigHeader: string, 
   return safeEqual(hex(mac), v1);
 }
 
+export function validateClaimInput(cl: any): string | null {
+  if (!cl || typeof cl !== "object") return "claim must be an object";
+  if (typeof cl.claim_id !== "string" || !cl.claim_id.trim()) return "claim_id is required";
+  if (!["CMS-1500", "UB-04"].includes(cl.form)) return "form must be CMS-1500 or UB-04";
+  if (!cl.claim_info || typeof cl.claim_info !== "object" || !Array.isArray(cl.claim_info.diagnoses)) return "claim_info.diagnoses array is required";
+  if (!cl.payer || typeof cl.payer !== "object") return "payer object is required";
+  if (!cl.subscriber || typeof cl.subscriber !== "object") return "subscriber object is required";
+  if (!cl.patient || typeof cl.patient !== "object") return "patient object is required";
+  if (!cl.billing_provider || typeof cl.billing_provider !== "object") return "billing_provider object is required";
+  if (!Array.isArray(cl.lines) || !cl.lines.length) return "lines array must contain at least 1 service line";
+  if (cl.lines.length > 50) return "max 50 service lines per claim";
+  for (const l of cl.lines) {
+    if (!l || typeof l !== "object" || typeof l.dos_from !== "string" || typeof l.cpt !== "string") return "each line requires dos_from and cpt strings";
+    if (!Array.isArray(l.modifiers)) l.modifiers = [];
+  }
+  return null;
+}
+
 /** Fees and the dollar-for-dollar billing-credit match (credit = fees, capped at the sign-up bonus). */
 export function feesAndCredit(preauthCents: number, otherCents: number, bonusCap: number) {
   const fee = Math.round(preauthCents * PREAUTH_RATE + otherCents * OTHER_RATE);

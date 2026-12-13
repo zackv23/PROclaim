@@ -577,7 +577,7 @@ footer .flinks a:hover { color: var(--teal); }
   <div class="wrap">
     <a class="logo" href="/"><span><em>PRO</em>claim</span><span class="mcp-badge">MCP</span></a>
     <nav aria-label="Main">
-      <a href="/protocol.html">Protocol</a>
+      <a href="/protocol">Protocol</a>
       <a href="#roi">ROI Calculator</a>
       <a href="/tools/835-decoder">835 Decoder</a>
       <a href="/denials">CARC Guides</a>
@@ -585,8 +585,8 @@ footer .flinks a:hover { color: var(--teal); }
       <a href="#pricing">Pricing</a>
     </nav>
     <div class="hdr-btns" id="hdr-auth">
-      <a class="btn btn-outline" href="/login.html">Log in</a>
-      <a class="btn btn-teal" href="/signup.html">Claim Credit</a>
+      <a class="btn btn-outline" href="/login">Log in</a>
+      <a class="btn btn-teal" href="/signup">Claim Credit</a>
     </div>
   </div>
 </header>
@@ -600,9 +600,9 @@ footer .flinks a:hover { color: var(--teal); }
         <p class="hero-sub">Medical Context Protocol &amp; Model for AI-native healthcare revenue cycles.</p>
         <p class="lead">Not software a human logs into — infrastructure that AI talks to. PROclaim MCP unifies a remote Model Context Protocol server with an explainable clinical-to-claim model so any agent can audit visit notes, scrub CMS-1500/UB-04 claims, parse X12 835 remittances, and recover denials before and after submission.</p>
         <div class="hero-actions">
-          <a class="btn btn-amber btn-lg" href="/signup.html" data-ev="hero_signup">Claim up to $5,000 →</a>
+          <a class="btn btn-amber btn-lg" href="/signup" data-ev="hero_signup">Claim up to $5,000 →</a>
           <a class="btn btn-teal btn-lg" href="#live-model" data-ev="hero_demo">Test Live Model</a>
-          <a class="btn btn-outline btn-lg" href="/protocol.html" data-ev="hero_protocol">Protocol Spec</a>
+          <a class="btn btn-outline btn-lg" href="/protocol" data-ev="hero_protocol">Protocol Spec</a>
         </div>
         <div class="hero-meta">
           <span><b>10</b> MCP tools</span>
@@ -774,7 +774,7 @@ footer .flinks a:hover { color: var(--teal); }
           <div id="lead-msg" class="lead-msg" hidden></div>
           <div style="display:grid;grid-template-columns:1fr auto;gap:10px">
             <button class="btn btn-amber" type="submit">Lock In Credit &amp; Blueprint →</button>
-            <a class="btn btn-teal" id="roi-direct" href="/signup.html?doctors=3">Sign Up</a>
+            <a class="btn btn-teal" id="roi-direct" href="/signup?doctors=3">Sign Up</a>
           </div>
         </form>
       </div>
@@ -1015,9 +1015,9 @@ footer .flinks a:hover { color: var(--teal); }
     <h2>Your AI is ready.<br>Give it the Medical Context Protocol.</h2>
     <p>Claim up to $5,000 in year-end protocol credit, mint your MCP token, and verify claims before payers reject them.</p>
     <div class="cta-row">
-      <a class="btn btn-amber btn-lg" href="/signup.html" data-ev="footer_signup">Claim up to $5,000 credit →</a>
-      <a class="btn btn-teal btn-lg" href="/integrations.html#mcp" data-ev="footer_mcp">Connect via MCP</a>
-      <a class="btn btn-outline btn-lg" href="/protocol.html">Read Protocol Spec</a>
+      <a class="btn btn-amber btn-lg" href="/signup" data-ev="footer_signup">Claim up to $5,000 credit →</a>
+      <a class="btn btn-teal btn-lg" href="/integrations#mcp" data-ev="footer_mcp">Connect via MCP</a>
+      <a class="btn btn-outline btn-lg" href="/protocol">Read Protocol Spec</a>
     </div>
   </div>
 </section>
@@ -1031,7 +1031,7 @@ footer .flinks a:hover { color: var(--teal); }
       <a href="/tools/em-calculator">E/M Auditor</a>
       <a href="/for/urgent-care">Urgent Care</a>
       <a href="/for/ai-ehr-builders">AI Builders</a>
-      <a href="/protocol.html">Protocol</a>
+      <a href="/protocol">Protocol</a>
       <a href="/llms.txt">llms.txt</a>
       <a href="/.well-known/mcp.json">mcp.json</a>
     </div>
@@ -1058,14 +1058,14 @@ fetch("/api/me", { credentials: "same-origin" }).then((r) => r.ok ? r.json() : n
     </button>
     <div class="profile-dropdown" id="pdrop" role="menu" hidden>
       <div class="profile-header"><strong>${hEsc(u.name)}</strong><small>${hEsc(u.email)}</small></div>
-      <a class="profile-item" role="menuitem" href="/settings.html"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>Settings</a>
-      <a class="profile-item" role="menuitem" href="/billing.html"><svg viewBox="0 0 24 24"><rect x="1" y="4" width="22" height="16" rx="2"/><line x1="1" y1="10" x2="23" y2="10"/></svg>Billing &amp; Invoices</a>
-      <a class="profile-item" role="menuitem" href="/dashboard.html"><svg viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="9"/><rect x="14" y="3" width="7" height="5"/><rect x="14" y="12" width="7" height="9"/><rect x="3" y="16" width="7" height="5"/></svg>Dashboard</a>
-      <a class="profile-item" role="menuitem" href="/growth.html"><svg viewBox="0 0 24 24"><polyline points="23 6 13.5 15.5 8.5 10.5 1 18"/><polyline points="17 6 23 6 23 12"/></svg>Growth &amp; Referrals</a>
-      <a class="profile-item" role="menuitem" href="/campaigns.html"><svg viewBox="0 0 24 24"><path d="M4 4h16c1.1 0 2 .9 2 2v12c0 1.1-.9 2-2 2H4c-1.1 0-2-.9-2-2V6c0-1.1.9-2 2-2z"/><polyline points="22,6 12,13 2,6"/></svg>Email Campaigns (7-Touch)</a>
-      <a class="profile-item" role="menuitem" href="/clients.html"><svg viewBox="0 0 24 24"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>Ideal Client DB (50 States)</a>
-      <a class="profile-item" role="menuitem" href="/integrations.html"><svg viewBox="0 0 24 24"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg>Integrations &amp; MCP</a>
-      <a class="profile-item" role="menuitem" href="/account.html"><svg viewBox="0 0 24 24"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>Account &amp; Security</a>
+      <a class="profile-item" role="menuitem" href="/settings"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>Settings</a>
+      <a class="profile-item" role="menuitem" href="/billing"><svg viewBox="0 0 24 24"><rect x="1" y="4" width="22" height="16" rx="2"/><line x1="1" y1="10" x2="23" y2="10"/></svg>Billing &amp; Invoices</a>
+      <a class="profile-item" role="menuitem" href="/dashboard"><svg viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="9"/><rect x="14" y="3" width="7" height="5"/><rect x="14" y="12" width="7" height="9"/><rect x="3" y="16" width="7" height="5"/></svg>Dashboard</a>
+      <a class="profile-item" role="menuitem" href="/growth"><svg viewBox="0 0 24 24"><polyline points="23 6 13.5 15.5 8.5 10.5 1 18"/><polyline points="17 6 23 6 23 12"/></svg>Growth &amp; Referrals</a>
+      <a class="profile-item" role="menuitem" href="/campaigns"><svg viewBox="0 0 24 24"><path d="M4 4h16c1.1 0 2 .9 2 2v12c0 1.1-.9 2-2 2H4c-1.1 0-2-.9-2-2V6c0-1.1.9-2 2-2z"/><polyline points="22,6 12,13 2,6"/></svg>Email Campaigns (7-Touch)</a>
+      <a class="profile-item" role="menuitem" href="/clients"><svg viewBox="0 0 24 24"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>Ideal Client DB (50 States)</a>
+      <a class="profile-item" role="menuitem" href="/integrations"><svg viewBox="0 0 24 24"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg>Integrations &amp; MCP</a>
+      <a class="profile-item" role="menuitem" href="/account"><svg viewBox="0 0 24 24"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>Account &amp; Security</a>
       <div class="profile-sep"></div>
       <button class="profile-item danger" role="menuitem" id="hlogout" type="button"><svg viewBox="0 0 24 24"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></svg>Log out</button>
     </div>
@@ -1200,7 +1200,7 @@ function updateRoi() {
   document.getElementById("roi-denied").textContent = fmt(annualDenied);
   document.getElementById("roi-front").textContent = fmt(frontLift);
   document.getElementById("roi-bonus").textContent = fmt(bonus);
-  document.getElementById("roi-direct").href = `/signup.html?doctors=${docs}`;
+  document.getElementById("roi-direct").href = `/signup?doctors=${docs}`;
 }
 [rDocs, rClaims, rAvg, rDenial].forEach((el) => el.addEventListener("input", updateRoi));
 [rDocs, rClaims, rAvg, rDenial].forEach((el) => el.addEventListener("change", () => track("roi_calculated", `docs=${rDocs.value}`)));

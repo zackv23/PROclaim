@@ -2,3 +2,9 @@ node_modules
 .wrangler
 .dev.vars
 .env
+marketing/24x7_teams/*/status.json
+marketing/24x7_teams/*/member_*.json
+marketing/24x7_teams/*/latest_deliverables.md
+marketing/24x7_teams/TASK_MATRIX_10x10.md
+marketing/24x7_teams/TASK_MATRIX_10x10.json
+marketing/agent_drops/*.md
