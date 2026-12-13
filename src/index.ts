@@ -408,7 +408,10 @@ app.use("/api/tokens/*", requireAuth); app.use("/api/tokens", requireAuth);
 app.use("/api/connections/*", requireAuth); app.use("/api/connections", requireAuth);
 app.use("/api/precheck", requireAuth);
 app.use("/api/claimcheck", requireAuth);
+app.use("/api/billing/status", requireAuth);
+app.use("/api/billing/setup-payment", requireAuth);
 app.use("/api/billing/checkout", requireAuth);
+app.use("/api/billing/portal", requireAuth);
 
 app.get("/api/me", async (c: C) => c.json({ user: c.get("user"), practice: c.get("practice"), hipaa_signed: await hipaaSigned(c), bonus_deadline: BONUS_DEADLINE }));
 
@@ -847,18 +850,93 @@ app.post("/api/demo/parse835", async (c: C) => {
   }
 });
 
-// ---------- automated Stripe billing checkout & webhook ----------
+// ---------- automated Stripe billing (Customer, Setup, Subscriptions, Invoices, Portal & Webhooks) ----------
+async function stripePost(env: Env, path: string, params: Record<string, string>) {
+  const sr = await fetch(`https://api.stripe.com/v1${path}`, {
+    method: "POST",
+    headers: { authorization: `Bearer ${env.STRIPE_SECRET_KEY}`, "content-type": "application/x-www-form-urlencoded" },
+    body: new URLSearchParams(params).toString(),
+  });
+  const sj = await sr.json<any>().catch(() => ({}));
+  return { ok: sr.ok, status: sr.status, data: sj };
+}
+
+async function ensureStripeCustomer(env: Env, practice: { id: string; name: string }, user: { email: string; name: string }) {
+  const row = await env.DB.prepare("SELECT stripe_customer_id FROM practices WHERE id=?").bind(practice.id).first<any>();
+  if (row?.stripe_customer_id) return String(row.stripe_customer_id);
+  const res = await stripePost(env, "/customers", {
+    email: user.email,
+    name: `${practice.name} (${user.name})`,
+    "metadata[practice_id]": practice.id,
+  });
+  if (!res.ok || !res.data?.id) throw new Error(res.data?.error?.message || "Could not create Stripe customer");
+  await env.DB.prepare("UPDATE practices SET stripe_customer_id=? WHERE id=?").bind(res.data.id, practice.id).run();
+  return String(res.data.id);
+}
+
+app.get("/api/billing/status", async (c: C) => {
+  const p = c.get("practice");
+  const [prow, split, events] = await Promise.all([
+    c.env.DB.prepare("SELECT stripe_customer_id, stripe_subscription_id, billing_plan, payment_method_status FROM practices WHERE id=?").bind(p.id).first<any>(),
+    c.env.DB.prepare(
+      `SELECT COALESCE(SUM(CASE WHEN carc IN (${PREAUTH_CARCS.map(() => "?").join(",")}) THEN denied_cents END),0) pre,
+              COALESCE(SUM(CASE WHEN carc NOT IN (${PREAUTH_CARCS.map(() => "?").join(",")}) THEN denied_cents END),0) other
+       FROM claims WHERE practice_id=?`
+    ).bind(...PREAUTH_CARCS, ...PREAUTH_CARCS, p.id).first<any>(),
+    c.env.DB.prepare("SELECT id, stripe_session_id, kind, amount_cents, currency, status, created_at FROM billing_events WHERE practice_id=? ORDER BY created_at DESC LIMIT 30").bind(p.id).all(),
+  ]);
+  const bill = feesAndCredit(split!.pre, split!.other, p.bonus_cents);
+  return c.json({
+    stripe_configured: !!c.env.STRIPE_SECRET_KEY,
+    stripe_customer_id: prow?.stripe_customer_id ?? null,
+    stripe_subscription_id: prow?.stripe_subscription_id ?? null,
+    billing_plan: prow?.billing_plan ?? "success_fee",
+    payment_method_status: prow?.payment_method_status ?? "none",
+    bonus_cents: p.bonus_cents,
+    bonus_deadline: BONUS_DEADLINE,
+    billing: { preauth_denied_cents: split!.pre, other_denied_cents: split!.other, ...bill },
+    plans: {
+      priority_onboarding: { amount_cents: 49900, price_id: c.env.STRIPE_PRICE_ONBOARDING ?? null },
+      enterprise_monthly: { amount_cents: 29900, interval: "month", price_id: c.env.STRIPE_PRICE_ENTERPRISE ?? null },
+    },
+    events: events.results,
+  });
+});
+
+app.post("/api/billing/setup-payment", async (c: C) => {
+  const p = c.get("practice"), u = c.get("user");
+  if (!c.env.STRIPE_SECRET_KEY) return c.json({ configured: false, error: "Stripe is not configured on this server." }, 503);
+  let customerId: string;
+  try { customerId = await ensureStripeCustomer(c.env, p, u); } catch (e: any) { return c.json({ error: e.message }, 502); }
+  const origin = new URL(c.req.url).origin;
+  const res = await stripePost(c.env, "/checkout/sessions", {
+    mode: "setup",
+    customer: customerId,
+    "payment_method_types[0]": "card",
+    "payment_method_types[1]": "us_bank_account",
+    success_url: `${origin}/billing.html?setup=1`,
+    cancel_url: `${origin}/billing.html?setup=0`,
+    "metadata[practice_id]": p.id,
+    "metadata[kind]": "payment_method_setup",
+  });
+  if (!res.ok || !res.data?.url) return c.json({ error: res.data?.error?.message || "Stripe setup session failed" }, 502);
+  await audit(c, p.id, u.id, "payment_setup_started", res.data.id);
+  return c.json({ ok: true, checkout_url: res.data.url, session_id: res.data.id });
+});
+
 app.post("/api/billing/checkout", async (c: C) => {
   const p = c.get("practice"), u = c.get("user");
   const b = await c.req.json<any>().catch(() => ({}));
-  const kind = b.kind === "priority_onboarding" ? "priority_onboarding" : "invoice_settlement";
+  const kind = b.kind === "enterprise_monthly" ? "enterprise_monthly"
+    : b.kind === "priority_onboarding" ? "priority_onboarding"
+    : "invoice_settlement";
   const split = await c.env.DB.prepare(
     `SELECT COALESCE(SUM(CASE WHEN carc IN (${PREAUTH_CARCS.map(() => "?").join(",")}) THEN denied_cents END),0) pre,
             COALESCE(SUM(CASE WHEN carc NOT IN (${PREAUTH_CARCS.map(() => "?").join(",")}) THEN denied_cents END),0) other
      FROM claims WHERE practice_id=?`
   ).bind(...PREAUTH_CARCS, ...PREAUTH_CARCS, p.id).first<any>();
   const bill = feesAndCredit(split!.pre, split!.other, p.bonus_cents);
-  const amountCents = kind === "priority_onboarding" ? 49900 : bill.amount_due_cents;
+  const amountCents = kind === "enterprise_monthly" ? 29900 : kind === "priority_onboarding" ? 49900 : bill.amount_due_cents;
   if (amountCents < 100) return c.json({ error: "No balance due right now — your protocol credit covers current fees." }, 400);
   if (!c.env.STRIPE_SECRET_KEY) {
     return c.json({
@@ -867,31 +945,52 @@ app.post("/api/billing/checkout", async (c: C) => {
       amount_cents: amountCents,
     }, 503);
   }
+  let customerId: string;
+  try { customerId = await ensureStripeCustomer(c.env, p, u); } catch (e: any) { return c.json({ error: e.message }, 502); }
   const origin = new URL(c.req.url).origin;
-  const params = new URLSearchParams({
-    mode: "payment",
-    customer_email: u.email,
-    success_url: `${origin}/dashboard.html?paid=1`,
-    cancel_url: `${origin}/dashboard.html?paid=0`,
+  const params: Record<string, string> = {
+    mode: kind === "enterprise_monthly" ? "subscription" : "payment",
+    customer: customerId,
+    success_url: `${origin}/billing.html?paid=1&kind=${kind}`,
+    cancel_url: `${origin}/billing.html?paid=0`,
     "line_items[0][quantity]": "1",
-    "line_items[0][price_data][currency]": "usd",
-    "line_items[0][price_data][unit_amount]": String(amountCents),
-    "line_items[0][price_data][product_data][name]": kind === "priority_onboarding" ? "PROclaim MCP — Priority EHR & MCP Onboarding" : "PROclaim MCP — Protocol Recovery Fees",
     "metadata[practice_id]": p.id,
     "metadata[kind]": kind,
-  });
-  const sr = await fetch("https://api.stripe.com/v1/checkout/sessions", {
-    method: "POST",
-    headers: { authorization: `Bearer ${c.env.STRIPE_SECRET_KEY}`, "content-type": "application/x-www-form-urlencoded" },
-    body: params.toString(),
-  });
-  const sj = await sr.json<any>().catch(() => ({}));
-  if (!sr.ok || !sj.url) return c.json({ error: sj?.error?.message || "Stripe checkout failed" }, 502);
+  };
+  if (kind === "enterprise_monthly" && c.env.STRIPE_PRICE_ENTERPRISE) {
+    params["line_items[0][price]"] = c.env.STRIPE_PRICE_ENTERPRISE;
+  } else if (kind === "priority_onboarding" && c.env.STRIPE_PRICE_ONBOARDING) {
+    params["line_items[0][price]"] = c.env.STRIPE_PRICE_ONBOARDING;
+  } else {
+    params["line_items[0][price_data][currency]"] = "usd";
+    params["line_items[0][price_data][unit_amount]"] = String(amountCents);
+    params["line_items[0][price_data][product_data][name]"] =
+      kind === "enterprise_monthly" ? "PROclaim MCP — Enterprise Protocol Plan"
+      : kind === "priority_onboarding" ? "PROclaim MCP — Priority EHR & MCP Onboarding"
+      : "PROclaim MCP — Protocol Recovery Fees";
+    if (kind === "enterprise_monthly") params["line_items[0][price_data][recurring][interval]"] = "month";
+  }
+  const res = await stripePost(c.env, "/checkout/sessions", params);
+  if (!res.ok || !res.data?.url) return c.json({ error: res.data?.error?.message || "Stripe checkout failed" }, 502);
   await c.env.DB.prepare(
-    "INSERT OR IGNORE INTO billing_events (id,practice_id,stripe_session_id,kind,amount_cents,status) VALUES (?,?,?,?,?,?)"
-  ).bind(uid(), p.id, sj.id, kind, amountCents, "checkout_created").run();
+    "INSERT OR IGNORE INTO billing_events (id,practice_id,stripe_session_id,stripe_customer_id,kind,amount_cents,status) VALUES (?,?,?,?,?,?,?)"
+  ).bind(uid(), p.id, res.data.id, customerId, kind, amountCents, "checkout_created").run();
   await audit(c, p.id, u.id, "checkout_created", `${kind} ${amountCents}`);
-  return c.json({ ok: true, checkout_url: sj.url, session_id: sj.id, amount_cents: amountCents });
+  return c.json({ ok: true, checkout_url: res.data.url, session_id: res.data.id, amount_cents: amountCents });
+});
+
+app.post("/api/billing/portal", async (c: C) => {
+  const p = c.get("practice"), u = c.get("user");
+  if (!c.env.STRIPE_SECRET_KEY) return c.json({ error: "Stripe is not configured." }, 503);
+  let customerId: string;
+  try { customerId = await ensureStripeCustomer(c.env, p, u); } catch (e: any) { return c.json({ error: e.message }, 502); }
+  const origin = new URL(c.req.url).origin;
+  const res = await stripePost(c.env, "/billing_portal/sessions", {
+    customer: customerId,
+    return_url: `${origin}/billing.html`,
+  });
+  if (!res.ok || !res.data?.url) return c.json({ error: res.data?.error?.message || "Could not open Stripe Billing Portal" }, 502);
+  return c.json({ ok: true, portal_url: res.data.url });
 });
 
 app.post("/api/billing/webhook", async (c: C) => {
@@ -900,15 +999,46 @@ app.post("/api/billing/webhook", async (c: C) => {
   const raw = await c.req.text();
   if (!(await verifyStripeSignature(raw, sig, c.env.STRIPE_WEBHOOK_SECRET))) return c.json({ error: "invalid signature" }, 400);
   const ev = JSON.parse(raw);
+  const obj = ev.data?.object ?? {};
+
   if (ev.type === "checkout.session.completed") {
-    const s = ev.data?.object ?? {};
-    const practiceId = s.metadata?.practice_id ?? null;
+    const practiceId = obj.metadata?.practice_id ?? null;
+    const kind = obj.metadata?.kind ?? "payment";
+    if (obj.mode === "setup") {
+      if (practiceId) {
+        await c.env.DB.prepare("UPDATE practices SET payment_method_status='on_file', stripe_customer_id=COALESCE(stripe_customer_id,?) WHERE id=?")
+          .bind(obj.customer ?? null, practiceId).run();
+      }
+      await audit(c, practiceId, null, "payment_method_saved", String(obj.id ?? ""));
+    } else {
+      await c.env.DB.prepare(
+        `INSERT INTO billing_events (id,practice_id,stripe_session_id,stripe_customer_id,kind,amount_cents,currency,status)
+         VALUES (?,?,?,?,?,?,?,?)
+         ON CONFLICT(stripe_session_id) DO UPDATE SET status='paid', stripe_customer_id=excluded.stripe_customer_id, amount_cents=excluded.amount_cents`
+      ).bind(uid(), practiceId, obj.id ?? uid(), obj.customer ?? null, kind, obj.amount_total ?? 0, obj.currency ?? "usd", "paid").run();
+      if (practiceId) {
+        const nextPlan = kind === "enterprise_monthly" ? "enterprise_monthly" : undefined;
+        await c.env.DB.prepare(
+          `UPDATE practices SET payment_method_status='on_file', stripe_customer_id=COALESCE(stripe_customer_id,?),
+            stripe_subscription_id=COALESCE(?,stripe_subscription_id), billing_plan=COALESCE(?,billing_plan) WHERE id=?`
+        ).bind(obj.customer ?? null, obj.subscription ?? null, nextPlan ?? null, practiceId).run();
+      }
+      await audit(c, practiceId, null, "payment_received", `${obj.id} ${obj.amount_total ?? 0}`);
+    }
+  } else if (ev.type === "setup_intent.succeeded" && obj.customer) {
+    await c.env.DB.prepare("UPDATE practices SET payment_method_status='on_file' WHERE stripe_customer_id=?").bind(obj.customer).run();
+  } else if (ev.type === "invoice.paid" && obj.customer) {
+    const prow = await c.env.DB.prepare("SELECT id FROM practices WHERE stripe_customer_id=?").bind(obj.customer).first<any>();
     await c.env.DB.prepare(
-      `INSERT INTO billing_events (id,practice_id,stripe_session_id,stripe_customer_id,kind,amount_cents,currency,status)
-       VALUES (?,?,?,?,?,?,?,?)
-       ON CONFLICT(stripe_session_id) DO UPDATE SET status='paid', stripe_customer_id=excluded.stripe_customer_id, amount_cents=excluded.amount_cents`
-    ).bind(uid(), practiceId, s.id ?? uid(), s.customer ?? null, s.metadata?.kind ?? "payment", s.amount_total ?? 0, s.currency ?? "usd", "paid").run();
-    await audit(c, practiceId, null, "payment_received", `${s.id} ${s.amount_total ?? 0}`);
+      `INSERT OR IGNORE INTO billing_events (id,practice_id,stripe_session_id,stripe_customer_id,kind,amount_cents,currency,status)
+       VALUES (?,?,?,?,?,?,?,?)`
+    ).bind(uid(), prow?.id ?? null, obj.id ?? uid(), obj.customer, "invoice_paid", obj.amount_paid ?? 0, obj.currency ?? "usd", "paid").run();
+  } else if (ev.type === "invoice.payment_failed" && obj.customer) {
+    const prow = await c.env.DB.prepare("SELECT id FROM practices WHERE stripe_customer_id=?").bind(obj.customer).first<any>();
+    await c.env.DB.prepare("UPDATE practices SET payment_method_status='action_required' WHERE stripe_customer_id=?").bind(obj.customer).run();
+    await audit(c, prow?.id ?? null, null, "invoice_payment_failed", String(obj.id ?? ""));
+  } else if (ev.type === "customer.subscription.deleted" && obj.customer) {
+    await c.env.DB.prepare("UPDATE practices SET billing_plan='success_fee', stripe_subscription_id=NULL WHERE stripe_customer_id=?").bind(obj.customer).run();
   }
   return c.json({ received: true });
 });

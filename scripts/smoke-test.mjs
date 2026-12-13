@@ -33,6 +33,7 @@ r = await call("/tools/em-calculator"); ok("Free E/M auditor page", r.status ===
 r = await call("/growth.html"); ok("Growth command center page", r.status === 200 && /Growth &amp; Referrals/.test(r.j));
 r = await call("/campaigns.html"); ok("Nationwide 7-touch campaigns page", r.status === 200 && /7-Touch Email Campaign/.test(r.j));
 r = await call("/clients.html"); ok("Ideal Client DB & Sales Engine page", r.status === 200 && /Ideal Client DB/.test(r.j));
+r = await call("/billing.html"); ok("Stripe Billing & Invoices page", r.status === 200 && /Billing, Credits &amp; Invoices/.test(r.j));
 r = await fetch(base + "/api/track/open/test-smoke.gif"); ok("open pixel GIF served", r.status === 200 && r.headers.get("content-type") === "image/gif");
 r = await fetch(base + "/api/track/click/test-smoke?u=" + encodeURIComponent(base + "/#roi"), { redirect: "manual" }); ok("click tracker redirects safely", r.status === 302 && (r.headers.get("location") || "").endsWith("/#roi"));
 r = await call("/api/demo/parse835", { method: "POST", body: { edi_text: edi } });
@@ -74,6 +75,7 @@ r = await call("/api/settings"); ok("get settings", r.status === 200 && r.j.prac
 r = await call("/api/settings", { method: "PATCH", body: { name: "Dr Updated", practice_name: "Updated Clinic", doctor_count: 5, npi: "1234567890", specialty: "Urgent Care", notify_denials: true, notify_weekly: false } });
 ok("patch settings", r.status === 200 && r.j.ok && r.j.bonus_cents === 500000, r.j);
 r = await call("/api/settings"); ok("settings persisted", r.j.user?.name === "Dr Updated" && r.j.practice?.npi === "1234567890" && r.j.practice?.notify_weekly === false, r.j);
+r = await call("/api/billing/status"); ok("billing status endpoint", r.status === 200 && r.j.billing_plan === "success_fee" && r.j.plans?.enterprise_monthly?.amount_cents === 29900, r.j);
 r = await call("/api/growth/summary"); ok("growth summary + referral link", r.status === 200 && r.j.referral?.code && r.j.seo_pages?.carc_guides === 12, r.j);
 r = await call("/api/campaigns/sequence"); ok("7-touch nationwide sequence + 51 states", r.status === 200 && r.j.touches?.length === 7 && r.j.states?.length === 51, r.j);
 r = await call("/api/campaigns", { method: "POST", body: { name: "US 50-State Smoke", segment: "Urgent Care", states: "ALL", daily_cap: 50 } });

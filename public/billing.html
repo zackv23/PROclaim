@@ -1,0 +1,96 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Billing &amp; Invoices — PROclaim MCP</title><link rel="stylesheet" href="/styles.css"></head><body>
+<header class="top"><div class="wrap" id="nav"></div></header>
+<main class="wrap" style="max-width:960px;padding-top:28px;padding-bottom:60px">
+<div class="row" style="justify-content:space-between;margin-bottom:8px">
+  <h1 style="margin:0">Billing, Credits &amp; Invoices</h1>
+  <button class="btn ghost sm" id="btn-portal" type="button">Stripe Billing Portal (Invoices &amp; Cards) →</button>
+</div>
+<p style="color:var(--muted);margin-bottom:18px">Powered by Stripe. Pay by card or US bank account (ACH), manage saved payment methods, and download PDF invoices anytime.</p>
+
+<div id="banner" class="msg ok" hidden></div>
+<div id="err" class="msg err" hidden role="alert"></div>
+
+<div class="kpis" id="kpis"></div>
+
+<div class="grid" style="margin-bottom:20px;align-items:stretch">
+  <div class="card">
+    <h3>1. Save Payment Method ($0 charged today)</h3>
+    <p style="color:var(--muted);font-size:.92rem">Add a credit card or ACH bank account securely via Stripe so future recovery fees settle automatically after your matching protocol credit is applied.</p>
+    <p id="pm-status" style="font-size:.9rem"></p>
+    <div class="row">
+      <button class="btn sm" id="btn-setup" type="button">Add Card / Bank (ACH) — $0 Today</button>
+      <button class="btn ghost sm" id="btn-portal-2" type="button">Update in Stripe Portal</button>
+    </div>
+  </div>
+
+  <div class="card">
+    <h3>2. Protocol Balance &amp; Upgrades</h3>
+    <p style="color:var(--muted);font-size:.92rem">Base pricing is <strong>3%</strong> on denied pre-auths (CARC 15/197/198) + <strong>⅓</strong> on other denials, matched dollar-for-dollar by your year-end credit.</p>
+    <div class="stack" style="display:grid;gap:10px;margin-top:12px">
+      <button class="btn sm" id="btn-due" type="button" hidden></button>
+      <button class="btn ghost sm" id="btn-onboard" type="button">Priority EHR &amp; MCP Onboarding — $499 one-time</button>
+      <button class="btn sm" id="btn-ent" type="button">Enterprise Protocol Plan — $299 / month</button>
+    </div>
+  </div>
+</div>
+
+<div class="card">
+  <h3>Payment &amp; Billing History</h3>
+  <div class="tbl"><table><thead><tr><th>Type</th><th>Amount</th><th>Status</th><th>Reference</th><th>Date</th></tr></thead><tbody id="rows"></tbody></table></div>
+  <p id="empty" hidden style="color:var(--muted)">No payments yet — your matching credit covers initial fees up to your tier cap.</p>
+</div>
+</main>
+
+<script src="/app.js"></script><script>
+(async () => {
+  const u = await me();
+  if (!u) return;
+  nav(u.user, "/billing.html");
+  const qs = new URLSearchParams(location.search);
+  if (qs.get("paid") === "1") show(banner, "Payment completed via Stripe — thank you! Your account and invoice ledger are updated.", "ok");
+  if (qs.get("setup") === "1") show(banner, "Payment method saved securely on Stripe ($0 charged today).", "ok");
+
+  const s = await api("/api/billing/status");
+  const b = s.billing;
+  kpis.innerHTML = [
+    ["Active Plan", s.billing_plan === "enterprise_monthly" ? "Enterprise ($299/mo)" : "Success Fee (3% / ⅓)"],
+    ["Credit Remaining", money(b.credit_remaining_cents)],
+    ["Total Protocol Fees", money(b.fee_cents)],
+    ["Net Balance Due", money(b.amount_due_cents)],
+  ].map(([l, v]) => `<div class="card kpi"><div class="n" style="font-size:1.45rem">${esc(v)}</div><div class="l">${esc(l)}</div></div>`).join("");
+
+  const pmMap = { on_file: "✅ Payment method on file", action_required: "⚠️ Action required — update card in Stripe Portal", none: "No payment method saved yet" };
+  document.getElementById("pm-status").textContent = `Status: ${pmMap[s.payment_method_status] || s.payment_method_status}`;
+
+  const dueBtn = document.getElementById("btn-due");
+  if (b.amount_due_cents >= 100) {
+    dueBtn.hidden = false;
+    dueBtn.textContent = `Pay Net Balance Due (${money(b.amount_due_cents)})`;
+  }
+
+  empty.hidden = s.events.length > 0;
+  rows.innerHTML = s.events.map((e) => `<tr>
+    <td><code>${esc(e.kind)}</code></td>
+    <td><strong>${money(e.amount_cents)}</strong></td>
+    <td><span class="pill">${esc(e.status)}</span></td>
+    <td><small><code>${esc((e.stripe_session_id || "").slice(0, 22))}</code></small></td>
+    <td><small>${esc(e.created_at)}</small></td>
+  </tr>`).join("");
+
+  const go = async (path, body) => {
+    err.hidden = true;
+    try {
+      const r = await api(path, { method: "POST", body });
+      const url = r.checkout_url || r.portal_url;
+      if (url) location.href = url;
+    } catch (x) { show(err, x.message, "err"); }
+  };
+  document.getElementById("btn-setup").onclick = () => go("/api/billing/setup-payment", {});
+  document.getElementById("btn-due").onclick = () => go("/api/billing/checkout", { kind: "invoice_settlement" });
+  document.getElementById("btn-onboard").onclick = () => go("/api/billing/checkout", { kind: "priority_onboarding" });
+  document.getElementById("btn-ent").onclick = () => go("/api/billing/checkout", { kind: "enterprise_monthly" });
+  document.getElementById("btn-portal").onclick = () => go("/api/billing/portal", {});
+  document.getElementById("btn-portal-2").onclick = () => go("/api/billing/portal", {});
+})();
+</script></body></html>
