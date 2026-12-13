@@ -105,6 +105,7 @@ if (r.j.clients?.[0]) {
 }
 const csvRes = await fetch(base + "/api/icp/export.csv", { headers: { cookie } });
 ok("ICP CSV export", csvRes.status === 200 && (await csvRes.text()).startsWith("npi,"));
+r = await call(`/api/campaigns/${campId}`, { method: "DELETE" }); ok("delete campaign", r.status === 200 && r.j.ok);
 const fd = new FormData(); fd.append("file", new Blob([edi]), "era.edi");
 r = await fetch(base + "/api/uploads", { method: "POST", headers: { cookie }, body: fd }); ok("upload blocked before HIPAA", r.status === 409);
 r = await call("/api/hipaa", { method: "POST", body: { signer_name: "Dr Test", signer_title: "Owner", signature: "Dr Test", agree: true, entity_name: "Test Clinic" } }); ok("sign HIPAA", r.status === 200, r);

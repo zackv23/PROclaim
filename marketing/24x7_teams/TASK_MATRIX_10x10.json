@@ -1,0 +1,787 @@
+{
+  "generated_at": "2026-12-13T18:17:10+00:00",
+  "venture_key": "proclaim",
+  "venture": "PROclaim MCP",
+  "repo_path": "/Users/zack/developer/PROclaim",
+  "mission": "Drive recurring B2B SaaS & MCP OEM subscriptions ($499-$4,500+/mo), category SEO authority, 100% synthetic benchmark precision, and 24/7 developer/RCM support.",
+  "guardrails": [
+    "Synthetic data ONLY: SSN area 666, TEST IDs, 9-prefix NPIs, ISA15=T \u2014 ZERO real PHI",
+    "Never commit licensed CMS NCCI/MUE/LCD files or GPL-3.0 code",
+    "Keep allowImportingTsExtensions: true in tsconfig.json"
+  ],
+  "team_count": 10,
+  "tasks_per_team": 10,
+  "total_tasks": 100,
+  "teams": [
+    {
+      "team_id": "proclaim_team_01_operations",
+      "team_number": 1,
+      "venture_key": "proclaim",
+      "venture": "PROclaim MCP",
+      "category": "Operations & SRE",
+      "slug": "01_operations",
+      "repo_path": "/Users/zack/developer/PROclaim",
+      "cadence_seconds": 60,
+      "agents": [
+        "Ops Lead Agent",
+        "SRE Watchdog Agent",
+        "SLA Verifier Agent"
+      ],
+      "tasks": [
+        {
+          "task_id": "proclaim_team_01_operations_t01",
+          "priority": 1,
+          "title": "Verify Cloudflare Worker /api/health and D1 database (proclaim) latency & schema state",
+          "mode": "24x7_continuous"
+        },
+        {
+          "task_id": "proclaim_team_01_operations_t02",
+          "priority": 2,
+          "title": "Monitor POST /mcp Streamable HTTP JSON-RPC 2.0 availability across all 10 tools",
+          "mode": "24x7_continuous"
+        },
+        {
+          "task_id": "proclaim_team_01_operations_t03",
+          "priority": 3,
+          "title": "Verify POST /api/demo/precheck stateless sandbox response time and 4,000-char cap",
+          "mode": "24x7_continuous"
+        },
+        {
+          "task_id": "proclaim_team_01_operations_t04",
+          "priority": 4,
+          "title": "Audit runtime NCCI/MUE rule loader readiness and fallback behavior",
+          "mode": "24x7_continuous"
+        },
+        {
+          "task_id": "proclaim_team_01_operations_t05",
+          "priority": 5,
+          "title": "Track X12 835 ERA parser throughput and malformed-file error handling",
+          "mode": "24x7_continuous"
+        },
+        {
+          "task_id": "proclaim_team_01_operations_t06",
+          "priority": 6,
+          "title": "Check CMS-1500/837P and UB-04/837I scrubber execution latency under load",
+          "mode": "24x7_continuous"
+        },
+        {
+          "task_id": "proclaim_team_01_operations_t07",
+          "priority": 7,
+          "title": "Verify Cloudflare Worker bundle size, memory headroom, and Wrangler config alignment",
+          "mode": "24x7_continuous"
+        },
+        {
+          "task_id": "proclaim_team_01_operations_t08",
+          "priority": 8,
+          "title": "Monitor synthetic benchmark queue health (1,000 main + 1,000 held-out claims)",
+          "mode": "24x7_continuous"
+        },
+        {
+          "task_id": "proclaim_team_01_operations_t09",
+          "priority": 9,
+          "title": "Verify zero failed migrations in migrations/ and clean D1 query execution",
+          "mode": "24x7_continuous"
+        },
+        {
+          "task_id": "proclaim_team_01_operations_t10",
+          "priority": 10,
+          "title": "Emit hourly Operations & Protocol Uptime digest to marketing/24x7_teams/",
+          "mode": "24x7_continuous"
+        }
+      ]
+    },
+    {
+      "team_id": "proclaim_team_02_marketing",
+      "team_number": 2,
+      "venture_key": "proclaim",
+      "venture": "PROclaim MCP",
+      "category": "Growth & Demand Marketing",
+      "slug": "02_marketing",
+      "repo_path": "/Users/zack/developer/PROclaim",
+      "cadence_seconds": 90,
+      "agents": [
+        "Growth Lead Agent",
+        "Copywriter Specialist",
+        "Funnel Attribution Agent"
+      ],
+      "tasks": [
+        {
+          "task_id": "proclaim_team_02_marketing_t01",
+          "priority": 1,
+          "title": "Generate daily RCM denial-elimination campaign copy ('We're not a feature, we're a category')",
+          "mode": "24x7_continuous"
+        },
+        {
+          "task_id": "proclaim_team_02_marketing_t02",
+          "priority": 2,
+          "title": "Publish synthetic-only AMA 2021 E/M and Modifier 25 revenue-recovery case briefs (zero PHI)",
+          "mode": "24x7_continuous"
+        },
+        {
+          "task_id": "proclaim_team_02_marketing_t03",
+          "priority": 3,
+          "title": "Draft AI Medical Scribe & EHR CTO technical launch posts featuring 10-tool MCP protocol",
+          "mode": "24x7_continuous"
+        },
+        {
+          "task_id": "proclaim_team_02_marketing_t04",
+          "priority": 4,
+          "title": "Create payer-denial ROI calculators showing $25-$45/appeal cost avoided via pre-claim scrubbing",
+          "mode": "24x7_continuous"
+        },
+        {
+          "task_id": "proclaim_team_02_marketing_t05",
+          "priority": 5,
+          "title": "Produce interactive sandbox drive-traffic posts pointing to POST /api/demo/precheck",
+          "mode": "24x7_continuous"
+        },
+        {
+          "task_id": "proclaim_team_02_marketing_t06",
+          "priority": 6,
+          "title": "Draft multi-touch newsletter drops for medical billing company owners & practice admins",
+          "mode": "24x7_continuous"
+        },
+        {
+          "task_id": "proclaim_team_02_marketing_t07",
+          "priority": 7,
+          "title": "Build CARC code breakdown series (CO-4, CO-16, CO-50, CO-97) linked to automated ERA appeals",
+          "mode": "24x7_continuous"
+        },
+        {
+          "task_id": "proclaim_team_02_marketing_t08",
+          "priority": 8,
+          "title": "Create comparison positioning vs legacy black-box clearinghouses (deterministic, 100% synthetic precision)",
+          "mode": "24x7_continuous"
+        },
+        {
+          "task_id": "proclaim_team_02_marketing_t09",
+          "priority": 9,
+          "title": "Refresh developer advocacy campaigns for MCP directories, GitHub, and healthcare AI communities",
+          "mode": "24x7_continuous"
+        },
+        {
+          "task_id": "proclaim_team_02_marketing_t10",
+          "priority": 10,
+          "title": "Publish daily growth campaign pack into PROclaim/marketing/24x7_teams/",
+          "mode": "24x7_continuous"
+        }
+      ]
+    },
+    {
+      "team_id": "proclaim_team_03_sales_outreach",
+      "team_number": 3,
+      "venture_key": "proclaim",
+      "venture": "PROclaim MCP",
+      "category": "Outbound Sales & Subscription Pipeline",
+      "slug": "03_sales_outreach",
+      "repo_path": "/Users/zack/developer/PROclaim",
+      "cadence_seconds": 90,
+      "agents": [
+        "Sales Director Agent",
+        "SDR Outbound Agent",
+        "Deal Desk Verifier"
+      ],
+      "tasks": [
+        {
+          "task_id": "proclaim_team_03_sales_outreach_t01",
+          "priority": 1,
+          "title": "Score ICP accounts across Medical Billing Companies, Independent Physician Groups & AI Scribes",
+          "mode": "24x7_continuous"
+        },
+        {
+          "task_id": "proclaim_team_03_sales_outreach_t02",
+          "priority": 2,
+          "title": "Generate 4-touch outbound sequences for VP Revenue Cycle / RCM Directors ($1,999/mo tier)",
+          "mode": "24x7_continuous"
+        },
+        {
+          "task_id": "proclaim_team_03_sales_outreach_t03",
+          "priority": 3,
+          "title": "Generate technical outbound sequences for EHR & AI Scribe CTOs ($4,500+/mo MCP OEM tier)",
+          "mode": "24x7_continuous"
+        },
+        {
+          "task_id": "proclaim_team_03_sales_outreach_t04",
+          "priority": 4,
+          "title": "Generate Managing Partner outreach for 10-150 provider practices ($499/mo Practice Pro tier)",
+          "mode": "24x7_continuous"
+        },
+        {
+          "task_id": "proclaim_team_03_sales_outreach_t05",
+          "priority": 5,
+          "title": "Produce customized synthetic claim-scrubbing ROI briefs per prospect specialty (Ortho, Derm, Primary)",
+          "mode": "24x7_continuous"
+        },
+        {
+          "task_id": "proclaim_team_03_sales_outreach_t06",
+          "priority": 6,
+          "title": "Follow up with interactive /api/demo/precheck sandbox users to book staging MCP integration calls",
+          "mode": "24x7_continuous"
+        },
+        {
+          "task_id": "proclaim_team_03_sales_outreach_t07",
+          "priority": 7,
+          "title": "Maintain objection-rebuttal playbooks covering HIPAA/BAA, zero-PHI synthetic testing & NCCI accuracy",
+          "mode": "24x7_continuous"
+        },
+        {
+          "task_id": "proclaim_team_03_sales_outreach_t08",
+          "priority": 8,
+          "title": "Track SQL -> Staging Pilot -> Paid Subscription conversion funnel KPIs",
+          "mode": "24x7_continuous"
+        },
+        {
+          "task_id": "proclaim_team_03_sales_outreach_t09",
+          "priority": 9,
+          "title": "Prepare subscription expansion proposals (multi-NPI workspaces & ERA appeal automation)",
+          "mode": "24x7_continuous"
+        },
+        {
+          "task_id": "proclaim_team_03_sales_outreach_t10",
+          "priority": 10,
+          "title": "Update PROclaim B2B subscription pipeline queue in marketing/24x7_teams/",
+          "mode": "24x7_continuous"
+        }
+      ]
+    },
+    {
+      "team_id": "proclaim_team_04_seo_content",
+      "team_number": 4,
+      "venture_key": "proclaim",
+      "venture": "PROclaim MCP",
+      "category": "SEO & Programmatic Content",
+      "slug": "04_seo_content",
+      "repo_path": "/Users/zack/developer/PROclaim",
+      "cadence_seconds": 120,
+      "agents": [
+        "SEO Architect Agent",
+        "Programmatic Content Agent",
+        "Schema/Meta Verifier"
+      ],
+      "tasks": [
+        {
+          "task_id": "proclaim_team_04_seo_content_t01",
+          "priority": 1,
+          "title": "Audit public/index.html, protocol.html, growth.html, and hipaa.html technical SEO signals",
+          "mode": "24x7_continuous"
+        },
+        {
+          "task_id": "proclaim_team_04_seo_content_t02",
+          "priority": 2,
+          "title": "Verify Schema.org SoftwareApplication, TechArticle & FAQPage JSON-LD structured data",
+          "mode": "24x7_continuous"
+        },
+        {
+          "task_id": "proclaim_team_04_seo_content_t03",
+          "priority": 3,
+          "title": "Generate programmatic SEO guides for top 50 CMS CARC/RARC denial codes and appeal rules",
+          "mode": "24x7_continuous"
+        },
+        {
+          "task_id": "proclaim_team_04_seo_content_t04",
+          "priority": 4,
+          "title": "Produce high-authority technical articles on 'Medical Context Protocol (MCP)' category definition",
+          "mode": "24x7_continuous"
+        },
+        {
+          "task_id": "proclaim_team_04_seo_content_t05",
+          "priority": 5,
+          "title": "Optimize AMA 2021 E/M coding & Modifier 25 documentation pages for physician search intent",
+          "mode": "24x7_continuous"
+        },
+        {
+          "task_id": "proclaim_team_04_seo_content_t06",
+          "priority": 6,
+          "title": "Audit sitemap.xml, robots.txt, canonical URLs, and OpenGraph card previews (og-card.jpg)",
+          "mode": "24x7_continuous"
+        },
+        {
+          "task_id": "proclaim_team_04_seo_content_t07",
+          "priority": 7,
+          "title": "Strengthen internal linking between index.html, protocol.html, integrations.html, and signup.html",
+          "mode": "24x7_continuous"
+        },
+        {
+          "task_id": "proclaim_team_04_seo_content_t08",
+          "priority": 8,
+          "title": "Optimize MCP JSON-RPC tool documentation for AI developer & LLM search discovery",
+          "mode": "24x7_continuous"
+        },
+        {
+          "task_id": "proclaim_team_04_seo_content_t09",
+          "priority": 9,
+          "title": "Benchmark Core Web Vitals asset sizes (HTML/CSS/JS payload hygiene in public/)",
+          "mode": "24x7_continuous"
+        },
+        {
+          "task_id": "proclaim_team_04_seo_content_t10",
+          "priority": 10,
+          "title": "Emit continuous SEO scorecards & patch recommendations to PROclaim/marketing/24x7_teams/",
+          "mode": "24x7_continuous"
+        }
+      ]
+    },
+    {
+      "team_id": "proclaim_team_05_customer_service",
+      "team_number": 5,
+      "venture_key": "proclaim",
+      "venture": "PROclaim MCP",
+      "category": "24/7 Customer Service & Retention",
+      "slug": "05_customer_service",
+      "repo_path": "/Users/zack/developer/PROclaim",
+      "cadence_seconds": 45,
+      "agents": [
+        "Support Lead Agent",
+        "24/7 Resolution Specialist",
+        "Escalation & QA Guard"
+      ],
+      "tasks": [
+        {
+          "task_id": "proclaim_team_05_customer_service_t01",
+          "priority": 1,
+          "title": "Guide developers connecting Claude/Cursor/custom agents to POST /mcp (JSON-RPC 2.0) 24/7",
+          "mode": "24x7_continuous"
+        },
+        {
+          "task_id": "proclaim_team_05_customer_service_t02",
+          "priority": 2,
+          "title": "Troubleshoot precheck_visit and scrub_claim payload schemas and synthetic test IDs",
+          "mode": "24x7_continuous"
+        },
+        {
+          "task_id": "proclaim_team_05_customer_service_t03",
+          "priority": 3,
+          "title": "Answer HIPAA gate, zero-PHI sandbox rules, and BAA onboarding questions immediately",
+          "mode": "24x7_continuous"
+        },
+        {
+          "task_id": "proclaim_team_05_customer_service_t04",
+          "priority": 4,
+          "title": "Explain AMA 2021 E/M MDM scoring and Modifier 25 add-on recommendations clearly",
+          "mode": "24x7_continuous"
+        },
+        {
+          "task_id": "proclaim_team_05_customer_service_t05",
+          "priority": 5,
+          "title": "Assist billing teams parsing X12 835 ERA files and generating CARC appeal letters",
+          "mode": "24x7_continuous"
+        },
+        {
+          "task_id": "proclaim_team_05_customer_service_t06",
+          "priority": 6,
+          "title": "Enforce zero-PHI redaction guardrails on every incoming support ticket",
+          "mode": "24x7_continuous"
+        },
+        {
+          "task_id": "proclaim_team_05_customer_service_t07",
+          "priority": 7,
+          "title": "Escalate enterprise OEM SLA, custom payer rule, or >$250 credit requests to HITL specialists",
+          "mode": "24x7_continuous"
+        },
+        {
+          "task_id": "proclaim_team_05_customer_service_t08",
+          "priority": 8,
+          "title": "Deliver interactive onboarding checklists for new Practice Pro & RCM Scale subscribers",
+          "mode": "24x7_continuous"
+        },
+        {
+          "task_id": "proclaim_team_05_customer_service_t09",
+          "priority": 9,
+          "title": "Track FCR (>= 85%), median technical resolution time, and developer CSAT (>= 4.8/5.0)",
+          "mode": "24x7_continuous"
+        },
+        {
+          "task_id": "proclaim_team_05_customer_service_t10",
+          "priority": 10,
+          "title": "Publish 24/7 support resolution log and top onboarding blockers to marketing/24x7_teams/",
+          "mode": "24x7_continuous"
+        }
+      ]
+    },
+    {
+      "team_id": "proclaim_team_06_product_cro",
+      "team_number": 6,
+      "venture_key": "proclaim",
+      "venture": "PROclaim MCP",
+      "category": "Product & Conversion Rate Optimization",
+      "slug": "06_product_cro",
+      "repo_path": "/Users/zack/developer/PROclaim",
+      "cadence_seconds": 120,
+      "agents": [
+        "Product CRO Lead",
+        "UX Funnel Analyst",
+        "Experiment Designer"
+      ],
+      "tasks": [
+        {
+          "task_id": "proclaim_team_06_product_cro_t01",
+          "priority": 1,
+          "title": "Optimize public/index.html interactive MCP console & live sandbox conversion flow",
+          "mode": "24x7_continuous"
+        },
+        {
+          "task_id": "proclaim_team_06_product_cro_t02",
+          "priority": 2,
+          "title": "Reduce time-to-first-API-call from signup.html -> connect-link.html -> POST /mcp (<3 min)",
+          "mode": "24x7_continuous"
+        },
+        {
+          "task_id": "proclaim_team_06_product_cro_t03",
+          "priority": 3,
+          "title": "Design instant 'Dollar Leakage Found' ROI banner inside /api/demo/precheck sandbox output",
+          "mode": "24x7_continuous"
+        },
+        {
+          "task_id": "proclaim_team_06_product_cro_t04",
+          "priority": 4,
+          "title": "Audit protocol.html and integrations.html developer copy-paste ergonomics",
+          "mode": "24x7_continuous"
+        },
+        {
+          "task_id": "proclaim_team_06_product_cro_t05",
+          "priority": 5,
+          "title": "Propose pricing-tier packaging tests (Practice Pro $499 vs RCM Scale $1,999 vs OEM)",
+          "mode": "24x7_continuous"
+        },
+        {
+          "task_id": "proclaim_team_06_product_cro_t06",
+          "priority": 6,
+          "title": "Improve upload.html and dashboard.html workflows for batch CMS-1500 & 835 ERA reviews",
+          "mode": "24x7_continuous"
+        },
+        {
+          "task_id": "proclaim_team_06_product_cro_t07",
+          "priority": 7,
+          "title": "Design self-serve API key rotation and usage-metering UX in account.html & settings.html",
+          "mode": "24x7_continuous"
+        },
+        {
+          "task_id": "proclaim_team_06_product_cro_t08",
+          "priority": 8,
+          "title": "Optimize campaigns.html, clients.html, and growth.html internal operator conversion tools",
+          "mode": "24x7_continuous"
+        },
+        {
+          "task_id": "proclaim_team_06_product_cro_t09",
+          "priority": 9,
+          "title": "Track sandbox-to-signup and signup-to-first-MCP-call activation rates",
+          "mode": "24x7_continuous"
+        },
+        {
+          "task_id": "proclaim_team_06_product_cro_t10",
+          "priority": 10,
+          "title": "Publish prioritized CRO & UX refinement roadmap to PROclaim/marketing/24x7_teams/",
+          "mode": "24x7_continuous"
+        }
+      ]
+    },
+    {
+      "team_id": "proclaim_team_07_engineering_cicd",
+      "team_number": 7,
+      "venture_key": "proclaim",
+      "venture": "PROclaim MCP",
+      "category": "Engineering, QA & CI/CD",
+      "slug": "07_engineering_cicd",
+      "repo_path": "/Users/zack/developer/PROclaim",
+      "cadence_seconds": 150,
+      "agents": [
+        "Staff QA Agent",
+        "CI/CD Sentinel Agent",
+        "Release Auditor"
+      ],
+      "tasks": [
+        {
+          "task_id": "proclaim_team_07_engineering_cicd_t01",
+          "priority": 1,
+          "title": "Verify 100% exact/precision/recall benchmark invariant across 2,000 synthetic claims",
+          "mode": "24x7_continuous"
+        },
+        {
+          "task_id": "proclaim_team_07_engineering_cicd_t02",
+          "priority": 2,
+          "title": "Check TypeScript config (keep allowImportingTsExtensions: true) and src/ module integrity",
+          "mode": "24x7_continuous"
+        },
+        {
+          "task_id": "proclaim_team_07_engineering_cicd_t03",
+          "priority": 3,
+          "title": "Verify all 10 MCP tools in src/mcp.ts conform strictly to Streamable HTTP JSON-RPC 2.0",
+          "mode": "24x7_continuous"
+        },
+        {
+          "task_id": "proclaim_team_07_engineering_cicd_t04",
+          "priority": 4,
+          "title": "Validate src/precheck.ts AMA 2021 E/M and Modifier 25 deterministic scoring edge cases",
+          "mode": "24x7_continuous"
+        },
+        {
+          "task_id": "proclaim_team_07_engineering_cicd_t05",
+          "priority": 5,
+          "title": "Validate src/claimcheck.ts CMS-1500/837P & UB-04/837I scrubber and NCCI/MUE loaders",
+          "mode": "24x7_continuous"
+        },
+        {
+          "task_id": "proclaim_team_07_engineering_cicd_t06",
+          "priority": 6,
+          "title": "Validate src/eras.ts X12 835 parser and CARC appeal letter generator stability",
+          "mode": "24x7_continuous"
+        },
+        {
+          "task_id": "proclaim_team_07_engineering_cicd_t07",
+          "priority": 7,
+          "title": "Audit wrangler.jsonc and .github/ CI/CD workflows for clean Cloudflare Worker deploys",
+          "mode": "24x7_continuous"
+        },
+        {
+          "task_id": "proclaim_team_07_engineering_cicd_t08",
+          "priority": 8,
+          "title": "Verify zero GPL-3.0 code contamination (clean-room implementation invariant)",
+          "mode": "24x7_continuous"
+        },
+        {
+          "task_id": "proclaim_team_07_engineering_cicd_t09",
+          "priority": 9,
+          "title": "Track DORA delivery KPIs and synthetic regression pass rate (100% hard gate)",
+          "mode": "24x7_continuous"
+        },
+        {
+          "task_id": "proclaim_team_07_engineering_cicd_t10",
+          "priority": 10,
+          "title": "Emit Engineering & CI/CD health report to PROclaim/marketing/24x7_teams/",
+          "mode": "24x7_continuous"
+        }
+      ]
+    },
+    {
+      "team_id": "proclaim_team_08_data_analytics",
+      "team_number": 8,
+      "venture_key": "proclaim",
+      "venture": "PROclaim MCP",
+      "category": "Data, Telemetry & Unit Economics",
+      "slug": "08_data_analytics",
+      "repo_path": "/Users/zack/developer/PROclaim",
+      "cadence_seconds": 120,
+      "agents": [
+        "RevOps Data Agent",
+        "Unit Economics Analyst",
+        "Executive Reporter"
+      ],
+      "tasks": [
+        {
+          "task_id": "proclaim_team_08_data_analytics_t01",
+          "priority": 1,
+          "title": "Track PROclaim MCP B2B MRR across Practice Pro, RCM Scale, and OEM tiers",
+          "mode": "24x7_continuous"
+        },
+        {
+          "task_id": "proclaim_team_08_data_analytics_t02",
+          "priority": 2,
+          "title": "Measure total claim-denial dollars prevented per subscriber via precheck_visit & scrub_claim",
+          "mode": "24x7_continuous"
+        },
+        {
+          "task_id": "proclaim_team_08_data_analytics_t03",
+          "priority": 3,
+          "title": "Track API call volume distribution across all 10 MCP tools and REST endpoints",
+          "mode": "24x7_continuous"
+        },
+        {
+          "task_id": "proclaim_team_08_data_analytics_t04",
+          "priority": 4,
+          "title": "Compute gross margin per 1,000 claims scrubbed on Cloudflare Workers + D1",
+          "mode": "24x7_continuous"
+        },
+        {
+          "task_id": "proclaim_team_08_data_analytics_t05",
+          "priority": 5,
+          "title": "Analyze sandbox /api/demo/precheck conversion funnel by specialty and claim type",
+          "mode": "24x7_continuous"
+        },
+        {
+          "task_id": "proclaim_team_08_data_analytics_t06",
+          "priority": 6,
+          "title": "Monitor NRR (target >= 135%) and seat/NPI expansion velocity across billing companies",
+          "mode": "24x7_continuous"
+        },
+        {
+          "task_id": "proclaim_team_08_data_analytics_t07",
+          "priority": 7,
+          "title": "Track top CARC denial codes triggering ERA appeal drafts to guide product roadmap",
+          "mode": "24x7_continuous"
+        },
+        {
+          "task_id": "proclaim_team_08_data_analytics_t08",
+          "priority": 8,
+          "title": "Measure CAC payback (target <= 6 months) and weighted B2B pipeline coverage (>= 3.5x)",
+          "mode": "24x7_continuous"
+        },
+        {
+          "task_id": "proclaim_team_08_data_analytics_t09",
+          "priority": 9,
+          "title": "Validate zero data-drift anomalies on synthetic accuracy benchmarks",
+          "mode": "24x7_continuous"
+        },
+        {
+          "task_id": "proclaim_team_08_data_analytics_t10",
+          "priority": 10,
+          "title": "Emit executive KPI & unit-economics report to PROclaim/marketing/24x7_teams/",
+          "mode": "24x7_continuous"
+        }
+      ]
+    },
+    {
+      "team_id": "proclaim_team_09_security_compliance",
+      "team_number": 9,
+      "venture_key": "proclaim",
+      "venture": "PROclaim MCP",
+      "category": "Security, Privacy & Compliance",
+      "slug": "09_security_compliance",
+      "repo_path": "/Users/zack/developer/PROclaim",
+      "cadence_seconds": 150,
+      "agents": [
+        "Security Auditor Agent",
+        "Privacy/PII Guard",
+        "Compliance Verifier"
+      ],
+      "tasks": [
+        {
+          "task_id": "proclaim_team_09_security_compliance_t01",
+          "priority": 1,
+          "title": "Enforce synthetic-only repo invariant: SSN area 666, TEST IDs, 9-prefix NPIs, ISA15=T",
+          "mode": "24x7_continuous"
+        },
+        {
+          "task_id": "proclaim_team_09_security_compliance_t02",
+          "priority": 2,
+          "title": "Scan repo continuously to verify zero real PHI or licensed CMS NCCI/MUE/LCD files committed",
+          "mode": "24x7_continuous"
+        },
+        {
+          "task_id": "proclaim_team_09_security_compliance_t03",
+          "priority": 3,
+          "title": "Verify HIPAA gate middleware in src/index.ts blocks unauthenticated PHI routes",
+          "mode": "24x7_continuous"
+        },
+        {
+          "task_id": "proclaim_team_09_security_compliance_t04",
+          "priority": 4,
+          "title": "Audit POST /api/demo/precheck strict 4,000-char cap and stateless zero-retention policy",
+          "mode": "24x7_continuous"
+        },
+        {
+          "task_id": "proclaim_team_09_security_compliance_t05",
+          "priority": 5,
+          "title": "Verify .dev.vars and Cloudflare secrets are excluded via .gitignore and never logged",
+          "mode": "24x7_continuous"
+        },
+        {
+          "task_id": "proclaim_team_09_security_compliance_t06",
+          "priority": 6,
+          "title": "Confirm zero GPL-3.0 code copying (clean-room verification across src/)",
+          "mode": "24x7_continuous"
+        },
+        {
+          "task_id": "proclaim_team_09_security_compliance_t07",
+          "priority": 7,
+          "title": "Audit MCP authentication headers, rate limiting, and tenant isolation in D1 queries",
+          "mode": "24x7_continuous"
+        },
+        {
+          "task_id": "proclaim_team_09_security_compliance_t08",
+          "priority": 8,
+          "title": "Verify immutable audit logging on claim-scrubbing and ERA appeal endpoints",
+          "mode": "24x7_continuous"
+        },
+        {
+          "task_id": "proclaim_team_09_security_compliance_t09",
+          "priority": 9,
+          "title": "Maintain enterprise security & HIPAA BAA readiness questionnaire answers",
+          "mode": "24x7_continuous"
+        },
+        {
+          "task_id": "proclaim_team_09_security_compliance_t10",
+          "priority": 10,
+          "title": "Emit continuous Security & HIPAA Compliance attestation to PROclaim/marketing/24x7_teams/",
+          "mode": "24x7_continuous"
+        }
+      ]
+    },
+    {
+      "team_id": "proclaim_team_10_partnerships_community",
+      "team_number": 10,
+      "venture_key": "proclaim",
+      "venture": "PROclaim MCP",
+      "category": "Partnerships, Affiliates & Ecosystem",
+      "slug": "10_partnerships_community",
+      "repo_path": "/Users/zack/developer/PROclaim",
+      "cadence_seconds": 150,
+      "agents": [
+        "Partnerships Lead Agent",
+        "Affiliate Recruiter",
+        "Ecosystem Strategist"
+      ],
+      "tasks": [
+        {
+          "task_id": "proclaim_team_10_partnerships_community_t01",
+          "priority": 1,
+          "title": "Target AI Medical Scribe startups for native 10-tool PROclaim MCP integration partnerships",
+          "mode": "24x7_continuous"
+        },
+        {
+          "task_id": "proclaim_team_10_partnerships_community_t02",
+          "priority": 2,
+          "title": "Submit and maintain PROclaim MCP listings across official MCP directories & registries",
+          "mode": "24x7_continuous"
+        },
+        {
+          "task_id": "proclaim_team_10_partnerships_community_t03",
+          "priority": 3,
+          "title": "Draft white-label / OEM partner decks for boutique EHR & telehealth platforms",
+          "mode": "24x7_continuous"
+        },
+        {
+          "task_id": "proclaim_team_10_partnerships_community_t04",
+          "priority": 4,
+          "title": "Recruit independent medical coding consultants & RCM auditors as channel resellers",
+          "mode": "24x7_continuous"
+        },
+        {
+          "task_id": "proclaim_team_10_partnerships_community_t05",
+          "priority": 5,
+          "title": "Build partner co-marketing webinars on 'Eliminating Payer Denials with Deterministic MCP'",
+          "mode": "24x7_continuous"
+        },
+        {
+          "task_id": "proclaim_team_10_partnerships_community_t06",
+          "priority": 6,
+          "title": "Identify state medical society newsletters & MGMA chapters for educational sponsorships",
+          "mode": "24x7_continuous"
+        },
+        {
+          "task_id": "proclaim_team_10_partnerships_community_t07",
+          "priority": 7,
+          "title": "Draft revenue-share agreements for RCM billing agencies deploying PROclaim across clients",
+          "mode": "24x7_continuous"
+        },
+        {
+          "task_id": "proclaim_team_10_partnerships_community_t08",
+          "priority": 8,
+          "title": "Create open synthetic-benchmark challenge inviting healthcare AI engineers to test /mcp",
+          "mode": "24x7_continuous"
+        },
+        {
+          "task_id": "proclaim_team_10_partnerships_community_t09",
+          "priority": 9,
+          "title": "Track partner-sourced staging integrations, OEM pipeline ARR, and directory clicks",
+          "mode": "24x7_continuous"
+        },
+        {
+          "task_id": "proclaim_team_10_partnerships_community_t10",
+          "priority": 10,
+          "title": "Publish weekly Ecosystem & Channel Partnership pack to PROclaim/marketing/24x7_teams/",
+          "mode": "24x7_continuous"
+        }
+      ]
+    }
+  ]
+}

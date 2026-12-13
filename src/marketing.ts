@@ -272,6 +272,7 @@ pre,code{font-family:var(--ff-mono);font-size:.82rem}pre{margin:0;white-space:pr
 ul.chk{padding-left:20px;margin:10px 0 0}ul.chk li{margin-bottom:8px;color:var(--sub)}
 footer{padding:28px 0;border-top:1px solid var(--line);color:var(--muted);font-size:.83rem;margin-top:32px}
 footer .wrap{display:flex;justify-content:space-between;flex-wrap:wrap;gap:10px}
+.profile-menu{position:relative}.profile-btn{display:inline-flex;align-items:center;gap:8px;background:transparent;border:1.5px solid var(--line);border-radius:999px;padding:4px 10px 4px 4px;cursor:pointer;color:var(--ink);font:600 .86rem var(--ff-sans)}.profile-btn:hover{border-color:var(--teal)}.profile-avatar{width:28px;height:28px;border-radius:50%;background:var(--teal);color:#fff;display:grid;place-items:center;font-weight:800;font-size:.76rem}.profile-dropdown{position:absolute;right:0;top:calc(100% + 8px);min-width:230px;background:var(--card);border:1px solid var(--line);border-radius:14px;box-shadow:0 16px 40px rgba(7,15,28,.2);padding:8px;z-index:40}.profile-header{padding:8px 10px 10px;border-bottom:1px solid var(--line);margin-bottom:6px}.profile-header strong{display:block;font-size:.9rem}.profile-header small{display:block;color:var(--muted);font-size:.78rem;word-break:break-all}.profile-item{display:flex;align-items:center;gap:10px;width:100%;padding:8px 10px;border:0;background:transparent;color:var(--ink);text-decoration:none;border-radius:9px;font:500 .88rem var(--ff-sans);cursor:pointer;text-align:left}.profile-item:hover{background:var(--surface);color:var(--teal)}.profile-sep{height:1px;background:var(--line);margin:6px 0}.profile-item.danger{color:#dc2626}
 `;
 
 function layout({
@@ -312,7 +313,7 @@ ${jsonLd ? `<script type="application/ld+json">${JSON.stringify(jsonLd)}</script
     <a href="/for/urgent-care">Solutions</a>
     <a href="/protocol.html">Protocol</a>
   </nav>
-  <div style="display:flex;gap:8px">
+  <div id="m-auth" style="display:flex;gap:8px;align-items:center">
     <a class="btn btn-outline" href="/login.html">Log in</a>
     <a class="btn btn-teal" href="/signup.html">Claim $5,000 Credit</a>
   </div>
@@ -334,6 +335,7 @@ ${body}
 const _qs=new URLSearchParams(location.search);
 if(_qs.get("ref"))localStorage.setItem("proclaim_ref",_qs.get("ref"));
 fetch("/api/events",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({event:"page_view",page:location.pathname,utm_source:_qs.get("utm_source")||"",utm_campaign:_qs.get("utm_campaign")||""}),keepalive:true}).catch(()=>{});
+fetch("/api/me",{credentials:"same-origin"}).then(r=>r.ok?r.json():null).then(d=>{if(!d||!d.user)return;const u=d.user,p=String(u.name||u.email||"U").trim().split(/\s+/).filter(Boolean),ini=p.length>=2?(p[0][0]+p[p.length-1][0]).toUpperCase():p[0].slice(0,2).toUpperCase(),e=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c])),slot=document.getElementById("m-auth");if(!slot)return;slot.innerHTML=\`<div class="profile-menu" id="mpm"><button class="profile-btn" id="mpb" type="button" aria-haspopup="menu" aria-expanded="false"><span class="profile-avatar">\${e(ini)}</span>▾</button><div class="profile-dropdown" id="mpd" role="menu" hidden><div class="profile-header"><strong>\${e(u.name)}</strong><small>\${e(u.email)}</small></div><a class="profile-item" href="/settings.html">Settings</a><a class="profile-item" href="/billing.html">Billing &amp; Invoices</a><a class="profile-item" href="/dashboard.html">Dashboard</a><a class="profile-item" href="/clients.html">Ideal Client DB</a><a class="profile-item" href="/campaigns.html">Email Campaigns</a><a class="profile-item" href="/growth.html">Growth &amp; Referrals</a><div class="profile-sep"></div><button class="profile-item danger" id="mpl" type="button">Log out</button></div></div>\`;const b=document.getElementById("mpb"),dr=document.getElementById("mpd"),w=document.getElementById("mpm");b.onclick=ev=>{ev.stopPropagation();dr.hidden=!dr.hidden;b.setAttribute("aria-expanded",String(!dr.hidden));};document.addEventListener("click",ev=>{if(!w.contains(ev.target)){dr.hidden=true;b.setAttribute("aria-expanded","false");}});document.getElementById("mpl").onclick=async()=>{await fetch("/api/auth/logout",{method:"POST",credentials:"same-origin"});location.reload();};}).catch(()=>{});
 ${extraScript}
 </script>
 </body>

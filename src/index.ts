@@ -313,7 +313,8 @@ app.get("/api/auth/google", async (c: C) => {
   const challenge = await pkceChallenge(verifier);
   const next = safeNext(c.req.query("next"));
   const doctors = Math.max(1, Math.min(1000, Math.floor(Number(c.req.query("doctors")) || 1)));
-  const payload = base64Url(new TextEncoder().encode(JSON.stringify({ state, verifier, next, doctors, exp: Date.now() + 600_000 })));
+  const ref = String(c.req.query("ref") ?? "").trim().toLowerCase().slice(0, 24);
+  const payload = base64Url(new TextEncoder().encode(JSON.stringify({ state, verifier, next, doctors, ref, exp: Date.now() + 600_000 })));
   const sig = await hmacHex(c.env.GOOGLE_CLIENT_SECRET, payload);
   setCookie(c, "oauth_state", `${payload}.${sig}`, {
     httpOnly: true, secure: new URL(c.req.url).protocol === "https:", sameSite: "Lax", path: "/api/auth/google", maxAge: 600,
@@ -345,7 +346,7 @@ app.get("/api/auth/google/callback", async (c: C) => {
   if (!code || !state || !payload || !sig) return fail("Invalid or expired Google sign-in session. Please try again.");
   const expectedSig = await hmacHex(c.env.GOOGLE_CLIENT_SECRET, payload);
   if (!safeEqual(sig, expectedSig)) return fail("Sign-in verification failed. Please try again.");
-  let st: { state: string; verifier: string; next: string; doctors: number; exp: number };
+  let st: { state: string; verifier: string; next: string; doctors: number; ref?: string; exp: number };
   try {
     const pad = payload.replace(/-/g, "+").replace(/_/g, "/") + "=".repeat((4 - (payload.length % 4)) % 4);
     st = JSON.parse(atob(pad));
@@ -391,13 +392,27 @@ app.get("/api/auth/google/callback", async (c: C) => {
   const doctors = Math.max(1, Math.min(1000, Math.floor(Number(st.doctors) || 1)));
   const { hash, salt } = await hashPassword(randomHex(32));
   const practiceName = `${displayName}'s Practice`;
-  await c.env.DB.batch([
-    c.env.DB.prepare("INSERT INTO practices (id,name,doctor_count,bonus_cents) VALUES (?,?,?,?)").bind(practiceId, practiceName, doctors, bonusForDoctors(doctors)),
+  const myRef = randomHex(4);
+  const incomingRef = String(st.ref ?? "").trim().toLowerCase().slice(0, 24);
+  const referrer = incomingRef
+    ? await c.env.DB.prepare("SELECT id FROM practices WHERE ref_code=?").bind(incomingRef).first<any>()
+    : null;
+  const startBonus = bonusForDoctors(doctors) + (referrer ? 100000 : 0);
+  const gStmts = [
+    c.env.DB.prepare("INSERT INTO practices (id,name,doctor_count,bonus_cents,ref_code,referred_by) VALUES (?,?,?,?,?,?)")
+      .bind(practiceId, practiceName, doctors, startBonus, myRef, referrer?.id ?? null),
     c.env.DB.prepare("INSERT INTO users (id,practice_id,email,name,password_hash,password_salt,google_sub,auth_provider) VALUES (?,?,?,?,?,?,?,?)")
       .bind(userId, practiceId, email, displayName, hash, salt, sub, "google"),
-  ]);
+  ];
+  if (referrer) {
+    gStmts.push(
+      c.env.DB.prepare("INSERT INTO referrals (id,referrer_practice_id,referred_practice_id,bonus_cents) VALUES (?,?,?,?)").bind(uid(), referrer.id, practiceId, 100000),
+      c.env.DB.prepare("UPDATE practices SET bonus_cents = bonus_cents + 100000 WHERE id=?").bind(referrer.id)
+    );
+  }
+  await c.env.DB.batch(gStmts);
   await startSession(c, userId);
-  await audit(c, practiceId, userId, "signup_google");
+  await audit(c, practiceId, userId, "signup_google", referrer ? `referred_by ${referrer.id}` : undefined);
   return c.redirect("/hipaa.html");
 });
 
@@ -497,7 +512,11 @@ app.patch("/api/settings", async (c: C) => {
   }
   const notifyDenials = b.notify_denials !== undefined ? (b.notify_denials ? 1 : 0) : undefined;
   const notifyWeekly = b.notify_weekly !== undefined ? (b.notify_weekly ? 1 : 0) : undefined;
-  const bonusCents = bonusForDoctors(doctors);
+  const [pRef, refEarned] = await Promise.all([
+    c.env.DB.prepare("SELECT referred_by FROM practices WHERE id=?").bind(p.id).first<any>(),
+    c.env.DB.prepare("SELECT COALESCE(SUM(bonus_cents),0) cents FROM referrals WHERE referrer_practice_id=?").bind(p.id).first<any>(),
+  ]);
+  const bonusCents = bonusForDoctors(doctors) + (pRef?.referred_by ? 100000 : 0) + Number(refEarned?.cents || 0);
 
   await c.env.DB.batch([
     c.env.DB.prepare("UPDATE users SET name=? WHERE id=?").bind(name, u.id),
@@ -621,6 +640,12 @@ app.patch("/api/claims/:id", async (c: C) => {
   if (b.status && !(CLAIM_STATUSES as readonly string[]).includes(b.status)) return c.json({ error: "invalid status" }, 400);
   const r = await c.env.DB.prepare("UPDATE claims SET status=COALESCE(?,status), notes=COALESCE(?,notes), updated_at=datetime('now') WHERE id=? AND practice_id=?")
     .bind(b.status ?? null, b.notes ?? null, c.req.param("id"), c.get("practice").id).run();
+  return r.meta.changes ? c.json({ ok: true }) : c.json({ error: "not found" }, 404);
+});
+
+app.delete("/api/campaigns/:id", async (c: C) => {
+  const p = c.get("practice"), cid = c.req.param("id");
+  const r = await c.env.DB.prepare("DELETE FROM campaigns WHERE id=? AND practice_id=?").bind(cid, p.id).run();
   return r.meta.changes ? c.json({ ok: true }) : c.json({ error: "not found" }, 404);
 });
 app.get("/api/claims/:id/appeal", async (c: C) => {
@@ -1037,6 +1062,16 @@ app.post("/api/billing/webhook", async (c: C) => {
     const prow = await c.env.DB.prepare("SELECT id FROM practices WHERE stripe_customer_id=?").bind(obj.customer).first<any>();
     await c.env.DB.prepare("UPDATE practices SET payment_method_status='action_required' WHERE stripe_customer_id=?").bind(obj.customer).run();
     await audit(c, prow?.id ?? null, null, "invoice_payment_failed", String(obj.id ?? ""));
+  } else if (ev.type === "customer.subscription.updated" && obj.customer) {
+    const subStatus = String(obj.status ?? "");
+    const active = subStatus === "active" || subStatus === "trialing";
+    const pmStatus = subStatus === "past_due" || subStatus === "unpaid" ? "action_required" : active ? "on_file" : undefined;
+    await c.env.DB.prepare(
+      `UPDATE practices SET
+        billing_plan=?, stripe_subscription_id=?,
+        payment_method_status=COALESCE(?, payment_method_status)
+       WHERE stripe_customer_id=?`
+    ).bind(active ? "enterprise_monthly" : "success_fee", active ? (obj.id ?? null) : null, pmStatus ?? null, obj.customer).run();
   } else if (ev.type === "customer.subscription.deleted" && obj.customer) {
     await c.env.DB.prepare("UPDATE practices SET billing_plan='success_fee', stripe_subscription_id=NULL WHERE stripe_customer_id=?").bind(obj.customer).run();
   }
@@ -1251,6 +1286,12 @@ app.patch("/api/campaigns/:id", async (c: C) => {
   return r.meta.changes ? c.json({ ok: true }) : c.json({ error: "not found" }, 404);
 });
 
+app.delete("/api/campaigns/:id", async (c: C) => {
+  const p = c.get("practice"), cid = c.req.param("id");
+  const r = await c.env.DB.prepare("DELETE FROM campaigns WHERE id=? AND practice_id=?").bind(cid, p.id).run();
+  return r.meta.changes ? c.json({ ok: true }) : c.json({ error: "not found" }, 404);
+});
+
 app.post("/api/campaigns/:id/prospects", async (c: C) => {
   const p = c.get("practice"), cid = c.req.param("id");
   const camp = await c.env.DB.prepare("SELECT id, segment FROM campaigns WHERE id=? AND practice_id=?").bind(cid, p.id).first<any>();
@@ -1398,11 +1439,11 @@ app.get("/api/icp/summary", async (c: C) => {
     c.env.DB.prepare(
       `SELECT COUNT(*) total,
               COUNT(DISTINCT state) states_covered,
-              SUM(CASE WHEN decision_maker_name!='' THEN 1 ELSE 0 END) has_who,
-              SUM(CASE WHEN address_line1!='' AND city!='' AND state!='' THEN 1 ELSE 0 END) has_where,
-              SUM(CASE WHEN phone!='' THEN 1 ELSE 0 END) has_phone,
-              SUM(CASE WHEN website!='' THEN 1 ELSE 0 END) has_website,
-              SUM(CASE WHEN best_email!='' THEN 1 ELSE 0 END) has_email,
+              COALESCE(SUM(CASE WHEN decision_maker_name!='' THEN 1 ELSE 0 END),0) has_who,
+              COALESCE(SUM(CASE WHEN address_line1!='' AND city!='' AND state!='' THEN 1 ELSE 0 END),0) has_where,
+              COALESCE(SUM(CASE WHEN phone!='' THEN 1 ELSE 0 END),0) has_phone,
+              COALESCE(SUM(CASE WHEN website!='' THEN 1 ELSE 0 END),0) has_website,
+              COALESCE(SUM(CASE WHEN best_email!='' THEN 1 ELSE 0 END),0) has_email,
               COALESCE(SUM(est_annual_recoverable_cents),0) pipeline_cents
        FROM icp_clients`
     ).first<any>(),

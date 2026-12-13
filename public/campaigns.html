@@ -130,7 +130,7 @@ let selectedId = null;
       <td>${esc(c.states)}</td>
       <td><span class="pill">${esc(c.status)}</span></td>
       <td>${c.total_prospects}</td><td>${c.emails_sent}</td><td>${c.opens}</td><td>${c.clicks}</td><td>${c.replied}</td><td>${c.converted}</td>
-      <td><button class="btn ghost sm" data-open="${esc(c.id)}">Manage</button></td>
+      <td><button class="btn ghost sm" data-open="${esc(c.id)}">Manage</button> <button class="btn ghost sm" data-del="${esc(c.id)}">Delete</button></td>
     </tr>`).join("");
     if (!selectedId && r.campaigns[0]) openCampaign(r.campaigns[0].id);
   }
@@ -167,7 +167,14 @@ let selectedId = null;
     } catch (x) { show(cm, x.message, "err"); }
   };
 
-  crows.onclick = (e) => { if (e.target.dataset.open) openCampaign(e.target.dataset.open); };
+  crows.onclick = async (e) => {
+    if (e.target.dataset.open) openCampaign(e.target.dataset.open);
+    if (e.target.dataset.del && confirm("Delete this campaign and its prospects?")) {
+      await api("/api/campaigns/" + e.target.dataset.del, { method: "DELETE" });
+      if (selectedId === e.target.dataset.del) { selectedId = null; detail.hidden = true; }
+      loadList();
+    }
+  };
   prows.onclick = async (e) => {
     if (!e.target.dataset.pst || !selectedId) return;
     const [pid, status] = e.target.dataset.pst.split(":");
