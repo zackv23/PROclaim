@@ -55,6 +55,10 @@ function profileMenuHtml(user, here) {
         <svg viewBox="0 0 24 24"><polyline points="23 6 13.5 15.5 8.5 10.5 1 18"/><polyline points="17 6 23 6 23 12"/></svg>
         Growth &amp; Referrals
       </a>
+      <a class="profile-item" role="menuitem" href="/campaigns.html"${cur("/campaigns.html")}>
+        <svg viewBox="0 0 24 24"><path d="M4 4h16c1.1 0 2 .9 2 2v12c0 1.1-.9 2-2 2H4c-1.1 0-2-.9-2-2V6c0-1.1.9-2 2-2z"/><polyline points="22,6 12,13 2,6"/></svg>
+        Email Campaigns (7-Touch)
+      </a>
       <a class="profile-item" role="menuitem" href="/integrations.html"${cur("/integrations.html")}>
         <svg viewBox="0 0 24 24"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg>
         Integrations &amp; MCP

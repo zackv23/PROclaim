@@ -33,10 +33,10 @@ await check("GET /robots.txt + /sitemap.xml + /llms.txt + /.well-known/mcp.json"
   const mj = await mc.json();
   return rb.status === 200 && sm.status === 200 && lm.status === 200 && mc.status === 200 && mj.tools?.length === 10;
 });
-await check("GET /api/health (ok + DB + 10 tools + encryption + live Stripe + Google OAuth)", async () => {
+await check("GET /api/health (ok + DB + 10 tools + encryption + live Stripe + Google OAuth + Resend)", async () => {
   const r = await fetch(base + "/api/health");
   const j = await r.json();
-  return r.status === 200 && j.ok === true && j.database === "ok" && j.mcp_tools === 10 && j.credential_encryption === true && j.stripe_billing === true && j.google_oauth === true;
+  return r.status === 200 && j.ok === true && j.database === "ok" && j.mcp_tools === 10 && j.credential_encryption === true && j.stripe_billing === true && j.google_oauth === true && j.resend_outbound === true;
 });
 await check("GET /api/auth/google (302 to accounts.google.com with PKCE S256)", async () => {
   const r = await fetch(base + "/api/auth/google", { redirect: "manual" });
@@ -56,8 +56,8 @@ await check("POST /api/demo/precheck (live E/M + add-on model)", async () => {
   const j = await r.json();
   return r.status === 200 && j.result?.supported_em === "99214" && j.result?.flags?.some((f) => f.code === "94640");
 });
-await check("GET /denials + /denials/carc-197 + /for/urgent-care + /tools/835-decoder + /growth.html", async () => {
-  const urls = ["/denials", "/denials/carc-197", "/for/urgent-care", "/for/ai-ehr-builders", "/tools/835-decoder", "/tools/em-calculator", "/growth.html"];
+await check("GET /denials + /denials/carc-197 + /for/urgent-care + /tools/835-decoder + /growth.html + /campaigns.html", async () => {
+  const urls = ["/denials", "/denials/carc-197", "/for/urgent-care", "/for/ai-ehr-builders", "/tools/835-decoder", "/tools/em-calculator", "/growth.html", "/campaigns.html"];
   const rs = await Promise.all(urls.map((u) => fetch(base + u)));
   return rs.every((r) => r.status === 200);
 });

@@ -10,6 +10,7 @@ import { handleMcp } from "./mcp";
 import { precheckBatch, precheckVisit, type Visit } from "./precheck";
 import { checkClaim, checkClaimBatch, type Claim } from "./claimcheck";
 import { CARC_GUIDES, VERTICAL_PAGES, render835DecoderPage, renderCarcGuide, renderDenialsIndex, renderEmCalculatorPage, renderVerticalPage } from "./marketing";
+import { SEVEN_TOUCH_SEQUENCE, US_STATES, renderTouchEmail } from "./campaigns";
 
 type Vars = { user: { id: string; email: string; name: string; practice_id: string; auth_provider: string }; practice: { id: string; name: string; doctor_count: number; bonus_cents: number } };
 type C = Context<{ Bindings: Env; Variables: Vars }>;
@@ -51,6 +52,7 @@ app.get("/api/health", async (c: C) => {
     credential_encryption: !!c.env.ENCRYPTION_KEY,
     stripe_billing: !!c.env.STRIPE_SECRET_KEY,
     google_oauth: !!(c.env.GOOGLE_CLIENT_ID && c.env.GOOGLE_CLIENT_SECRET),
+    resend_outbound: !!c.env.RESEND_API_KEY,
     mcp_url: new URL("/mcp", c.req.url).toString(),
   });
 });
@@ -398,7 +400,7 @@ app.get("/api/auth/google/callback", async (c: C) => {
   return c.redirect("/hipaa.html");
 });
 
-app.use("/api/me", requireAuth); app.use("/api/account", requireAuth); app.use("/api/settings", requireAuth); app.use("/api/settings/*", requireAuth); app.use("/api/growth/*", requireAuth); app.use("/api/hipaa", requireAuth);
+app.use("/api/me", requireAuth); app.use("/api/account", requireAuth); app.use("/api/settings", requireAuth); app.use("/api/settings/*", requireAuth); app.use("/api/growth/*", requireAuth); app.use("/api/campaigns", requireAuth); app.use("/api/campaigns/*", requireAuth); app.use("/api/hipaa", requireAuth);
 app.use("/api/summary", requireAuth); app.use("/api/claims/*", requireAuth); app.use("/api/claims", requireAuth);
 app.use("/api/uploads", requireAuth); app.use("/api/files/*", requireAuth); app.use("/api/files", requireAuth);
 app.use("/api/tokens/*", requireAuth); app.use("/api/tokens", requireAuth);
@@ -910,6 +912,360 @@ app.post("/api/billing/webhook", async (c: C) => {
   return c.json({ received: true });
 });
 
+// ---------- nationwide 7-touch outbound email campaigns (Resend + Cron + CAN-SPAM + NPPES) ----------
+const TRANSPARENT_GIF = new Uint8Array([
+  71,73,70,56,57,97,1,0,1,0,128,0,0,0,0,0,255,255,255,33,249,4,1,0,0,0,0,44,0,0,0,0,1,0,1,0,0,2,2,68,1,0,59,
+]);
+
+async function sendViaResend(env: Env, opts: { from: string; to: string; replyTo: string; subject: string; text: string; html: string; unsubUrl: string }) {
+  if (!env.RESEND_API_KEY) return { ok: false, error: "RESEND_API_KEY not configured", id: null as string | null };
+  const r = await fetch("https://api.resend.com/emails", {
+    method: "POST",
+    headers: { authorization: `Bearer ${env.RESEND_API_KEY}`, "content-type": "application/json" },
+    body: JSON.stringify({
+      from: opts.from,
+      to: [opts.to],
+      reply_to: opts.replyTo,
+      subject: opts.subject,
+      text: opts.text,
+      html: opts.html,
+      headers: {
+        "List-Unsubscribe": `<${opts.unsubUrl}>`,
+        "List-Unsubscribe-Post": "List-Unsubscribe=One-Click",
+      },
+    }),
+  });
+  const j = await r.json<any>().catch(() => ({}));
+  if (!r.ok) return { ok: false, error: j?.message || `Resend HTTP ${r.status}`, id: null as string | null };
+  return { ok: true, error: null as string | null, id: String(j.id ?? "") };
+}
+
+async function processDueCampaignSends(env: Env, origin: string, opts: { campaignId?: string; dryRun?: boolean; maxSends?: number } = {}) {
+  const camps = opts.campaignId
+    ? (await env.DB.prepare("SELECT * FROM campaigns WHERE id=?").bind(opts.campaignId).all<any>()).results
+    : (await env.DB.prepare("SELECT * FROM campaigns WHERE status='active'").all<any>()).results;
+  const summary: { sent: number; failed: number; skipped_unsub: number; dry_run: number; previews: any[] } = {
+    sent: 0, failed: 0, skipped_unsub: 0, dry_run: 0, previews: [],
+  };
+  let budget = opts.maxSends ?? 100;
+
+  for (const camp of camps) {
+    if (budget <= 0) break;
+    const sentToday = await env.DB.prepare(
+      "SELECT COUNT(*) n FROM email_sends WHERE campaign_id=? AND status='sent' AND date(sent_at)=date('now')"
+    ).bind(camp.id).first<any>();
+    const remaining = Math.min(budget, Math.max(0, Number(camp.daily_cap || 50) - Number(sentToday?.n || 0)));
+    if (remaining <= 0 && !opts.dryRun) continue;
+
+    const due = (await env.DB.prepare(
+      `SELECT * FROM campaign_prospects
+       WHERE campaign_id=? AND status IN ('queued','active') AND current_step < 7 AND datetime(next_send_at) <= datetime('now')
+       ORDER BY next_send_at ASC LIMIT ?`
+    ).bind(camp.id, opts.dryRun ? Math.min(10, budget) : remaining).all<any>()).results;
+
+    for (const p of due) {
+      const unsub = await env.DB.prepare("SELECT 1 x FROM unsubscribes WHERE email=?").bind(p.email).first();
+      if (unsub) {
+        if (!opts.dryRun) await env.DB.prepare("UPDATE campaign_prospects SET status='unsubscribed' WHERE id=?").bind(p.id).run();
+        summary.skipped_unsub++;
+        continue;
+      }
+      const touch = SEVEN_TOUCH_SEQUENCE[Number(p.current_step) || 0];
+      if (!touch) continue;
+      const sendId = uid();
+      const rendered = renderTouchEmail(touch, {
+        origin,
+        campaignId: camp.id,
+        sendId,
+        senderName: camp.sender_name,
+        physicalAddress: camp.physical_address,
+        unsubToken: p.unsub_token,
+        prospect: p,
+      });
+      if (opts.dryRun) {
+        summary.dry_run++;
+        summary.previews.push({ to: p.email, step: touch.step, angle: touch.angle, subject: rendered.subject, text_preview: rendered.text.slice(0, 320) });
+        continue;
+      }
+      const fromAddr = env.OUTBOUND_FROM || `${camp.sender_name} <onboarding@resend.dev>`;
+      const res = await sendViaResend(env, {
+        from: fromAddr, to: p.email, replyTo: camp.reply_to,
+        subject: rendered.subject, text: rendered.text, html: rendered.html, unsubUrl: rendered.unsubUrl,
+      });
+      await env.DB.prepare(
+        "INSERT INTO email_sends (id,campaign_id,prospect_id,step_number,subject,provider_id,status,error) VALUES (?,?,?,?,?,?,?,?)"
+      ).bind(sendId, camp.id, p.id, touch.step, rendered.subject, res.id, res.ok ? "sent" : "failed", res.error).run();
+
+      if (res.ok) {
+        summary.sent++;
+        budget--;
+        const nextStep = touch.step;
+        const done = nextStep >= SEVEN_TOUCH_SEQUENCE.length;
+        const nextSql = done ? "datetime('now')" : `datetime('now', '+${touch.waitDaysAfter} days')`;
+        await env.DB.prepare(
+          `UPDATE campaign_prospects SET current_step=?, status=?, last_sent_at=datetime('now'), next_send_at=${nextSql} WHERE id=?`
+        ).bind(nextStep, done ? "completed" : "active", p.id).run();
+      } else {
+        summary.failed++;
+        summary.previews.push({ to: p.email, step: touch.step, error: res.error });
+      }
+    }
+  }
+  return summary;
+}
+
+app.get("/api/campaigns/sequence", (c: C) =>
+  c.json({
+    touches: SEVEN_TOUCH_SEQUENCE,
+    states: US_STATES,
+    resend_configured: !!c.env.RESEND_API_KEY,
+    outbound_from: c.env.OUTBOUND_FROM || "onboarding@resend.dev (set OUTBOUND_FROM after verifying your domain in Resend)",
+    cron_schedule: "Mon–Fri 14:00 UTC (9:00 AM ET) automatic nationwide drip",
+  }));
+
+app.get("/api/campaigns/nppes", async (c: C) => {
+  const state = String(c.req.query("state") || "TX").toUpperCase().slice(0, 2);
+  const taxonomy = String(c.req.query("taxonomy") || "Urgent Care").trim().slice(0, 80);
+  const limit = Math.max(1, Math.min(50, Math.floor(Number(c.req.query("limit")) || 20)));
+  const url = `https://npiregistry.cms.hhs.gov/api/?version=2.1&enumeration_type=NPI-2&state=${encodeURIComponent(state)}&taxonomy_description=${encodeURIComponent(taxonomy)}&limit=${limit}`;
+  const r = await fetch(url, { headers: { accept: "application/json" } }).catch(() => null);
+  if (!r || !r.ok) return c.json({ error: "CMS NPPES Registry lookup failed" }, 502);
+  const j = await r.json<any>().catch(() => ({}));
+  const practices = (j.results ?? []).map((x: any) => {
+    const addr = (x.addresses ?? []).find((a: any) => a.address_purpose === "LOCATION") ?? x.addresses?.[0] ?? {};
+    const tax = (x.taxonomies ?? []).find((t: any) => t.primary) ?? x.taxonomies?.[0] ?? {};
+    const auth = x.basic?.authorized_official_first_name
+      ? `${x.basic.authorized_official_first_name} ${x.basic.authorized_official_last_name || ""}`.trim()
+      : "";
+    return {
+      npi: x.number,
+      practice_name: x.basic?.organization_name || "",
+      contact_name: auth,
+      city: addr.city || "",
+      state: addr.state || state,
+      zip: String(addr.postal_code || "").slice(0, 5),
+      phone: addr.telephone_number || "",
+      specialty: tax.desc || taxonomy,
+    };
+  });
+  return c.json({ state, taxonomy, count: practices.length, practices });
+});
+
+app.get("/api/campaigns", async (c: C) => {
+  const p = c.get("practice");
+  const rows = (await c.env.DB.prepare(
+    `SELECT c.*,
+      (SELECT COUNT(*) FROM campaign_prospects cp WHERE cp.campaign_id=c.id) total_prospects,
+      (SELECT COUNT(*) FROM campaign_prospects cp WHERE cp.campaign_id=c.id AND cp.status IN ('queued','active')) active_prospects,
+      (SELECT COUNT(*) FROM campaign_prospects cp WHERE cp.campaign_id=c.id AND cp.status='replied') replied,
+      (SELECT COUNT(*) FROM campaign_prospects cp WHERE cp.campaign_id=c.id AND cp.status='converted') converted,
+      (SELECT COUNT(*) FROM campaign_prospects cp WHERE cp.campaign_id=c.id AND cp.status='unsubscribed') unsubscribed,
+      (SELECT COUNT(*) FROM email_sends es WHERE es.campaign_id=c.id AND es.status='sent') emails_sent,
+      (SELECT COUNT(*) FROM email_sends es WHERE es.campaign_id=c.id AND es.opened_at IS NOT NULL) opens,
+      (SELECT COUNT(*) FROM email_sends es WHERE es.campaign_id=c.id AND es.clicked_at IS NOT NULL) clicks
+     FROM campaigns c WHERE c.practice_id=? ORDER BY c.created_at DESC`
+  ).bind(p.id).all<any>()).results;
+  return c.json({ campaigns: rows });
+});
+
+app.post("/api/campaigns", async (c: C) => {
+  const u = c.get("user"), p = c.get("practice");
+  const b = await c.req.json<any>().catch(() => ({}));
+  const name = String(b.name ?? "Nationwide 50-State 7-Touch Campaign").trim().slice(0, 120);
+  const segment = String(b.segment ?? "Urgent Care").trim().slice(0, 80);
+  const states = String(b.states ?? "ALL").trim().toUpperCase().slice(0, 200) || "ALL";
+  const dailyCap = Math.max(1, Math.min(500, Math.floor(Number(b.daily_cap) || 50)));
+  const senderName = String(b.sender_name ?? `${u.name} · PROclaim MCP`).trim().slice(0, 100);
+  const replyTo = String(b.reply_to ?? u.email).trim().toLowerCase().slice(0, 160);
+  const physicalAddress = String(b.physical_address ?? "PROclaim MCP · United States").trim().slice(0, 200);
+  const id = uid();
+  await c.env.DB.prepare(
+    "INSERT INTO campaigns (id,practice_id,name,segment,states,status,daily_cap,sender_name,reply_to,physical_address) VALUES (?,?,?,?,?,'draft',?,?,?,?)"
+  ).bind(id, p.id, name, segment, states, dailyCap, senderName, replyTo, physicalAddress).run();
+  await audit(c, p.id, u.id, "campaign_created", name);
+  return c.json({ ok: true, id });
+});
+
+app.get("/api/campaigns/:id", async (c: C) => {
+  const p = c.get("practice"), cid = c.req.param("id");
+  const camp = await c.env.DB.prepare("SELECT * FROM campaigns WHERE id=? AND practice_id=?").bind(cid, p.id).first<any>();
+  if (!camp) return c.json({ error: "not found" }, 404);
+  const [prospects, sends] = await Promise.all([
+    c.env.DB.prepare("SELECT * FROM campaign_prospects WHERE campaign_id=? ORDER BY created_at DESC LIMIT 300").bind(cid).all(),
+    c.env.DB.prepare("SELECT * FROM email_sends WHERE campaign_id=? ORDER BY sent_at DESC LIMIT 100").bind(cid).all(),
+  ]);
+  return c.json({ campaign: camp, prospects: prospects.results, sends: sends.results });
+});
+
+app.patch("/api/campaigns/:id", async (c: C) => {
+  const p = c.get("practice"), cid = c.req.param("id");
+  const b = await c.req.json<any>().catch(() => ({}));
+  const validStatus = b.status && ["draft", "active", "paused", "completed"].includes(b.status) ? b.status : null;
+  const dailyCap = b.daily_cap !== undefined ? Math.max(1, Math.min(500, Math.floor(Number(b.daily_cap)))) : null;
+  const r = await c.env.DB.prepare(
+    `UPDATE campaigns SET
+      status=COALESCE(?,status), daily_cap=COALESCE(?,daily_cap),
+      states=COALESCE(?,states), sender_name=COALESCE(?,sender_name),
+      reply_to=COALESCE(?,reply_to), physical_address=COALESCE(?,physical_address),
+      updated_at=datetime('now')
+     WHERE id=? AND practice_id=?`
+  ).bind(
+    validStatus, dailyCap,
+    b.states ? String(b.states).toUpperCase().slice(0, 200) : null,
+    b.sender_name ? String(b.sender_name).slice(0, 100) : null,
+    b.reply_to ? String(b.reply_to).trim().toLowerCase().slice(0, 160) : null,
+    b.physical_address ? String(b.physical_address).slice(0, 200) : null,
+    cid, p.id
+  ).run();
+  return r.meta.changes ? c.json({ ok: true }) : c.json({ error: "not found" }, 404);
+});
+
+app.post("/api/campaigns/:id/prospects", async (c: C) => {
+  const p = c.get("practice"), cid = c.req.param("id");
+  const camp = await c.env.DB.prepare("SELECT id, segment FROM campaigns WHERE id=? AND practice_id=?").bind(cid, p.id).first<any>();
+  if (!camp) return c.json({ error: "not found" }, 404);
+  const b = await c.req.json<any>().catch(() => ({}));
+  let list: any[] = Array.isArray(b.prospects) ? b.prospects : [];
+  if (typeof b.csv === "string" && b.csv.trim()) {
+    const lines = b.csv.trim().split(/\r?\n/).filter(Boolean);
+    const hasHdr = /email/i.test(lines[0]);
+    const hdr = hasHdr ? lines[0].split(",").map((x: string) => x.trim().toLowerCase()) : ["email", "first_name", "practice_name", "state", "specialty", "doctor_count"];
+    for (const line of hasHdr ? lines.slice(1) : lines) {
+      const cols = line.split(",").map((x: string) => x.trim().replace(/^"|"$/g, ""));
+      const obj: any = {};
+      hdr.forEach((k: string, idx: number) => { obj[k] = cols[idx] ?? ""; });
+      list.push(obj);
+    }
+  }
+  if (!list.length) return c.json({ error: "Provide prospects array or csv text." }, 400);
+  if (list.length > 500) return c.json({ error: "Max 500 prospects per import." }, 400);
+
+  let imported = 0, skipped = 0;
+  for (const item of list) {
+    const email = String(item.email ?? "").trim().toLowerCase().slice(0, 160);
+    if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) { skipped++; continue; }
+    const suppressed = await c.env.DB.prepare("SELECT 1 x FROM unsubscribes WHERE email=?").bind(email).first();
+    if (suppressed) { skipped++; continue; }
+    const r = await c.env.DB.prepare(
+      `INSERT OR IGNORE INTO campaign_prospects (id,campaign_id,email,first_name,practice_name,state,city,npi,specialty,doctor_count,unsub_token)
+       VALUES (?,?,?,?,?,?,?,?,?,?,?)`
+    ).bind(
+      uid(), cid, email,
+      String(item.first_name ?? item.name ?? "").trim().slice(0, 80) || null,
+      String(item.practice_name ?? "").trim().slice(0, 140) || null,
+      String(item.state ?? "").trim().toUpperCase().slice(0, 2) || null,
+      String(item.city ?? "").trim().slice(0, 80) || null,
+      String(item.npi ?? "").trim().slice(0, 10) || null,
+      String(item.specialty ?? camp.segment ?? "").trim().slice(0, 80) || null,
+      Math.max(1, Math.min(500, Math.floor(Number(item.doctor_count) || 3))),
+      randomHex(16)
+    ).run();
+    if (r.meta.changes) imported++; else skipped++;
+  }
+  return c.json({ ok: true, imported, skipped });
+});
+
+app.post("/api/campaigns/:id/prospects/:pid/status", async (c: C) => {
+  const p = c.get("practice"), cid = c.req.param("id"), pid = c.req.param("pid");
+  const camp = await c.env.DB.prepare("SELECT 1 x FROM campaigns WHERE id=? AND practice_id=?").bind(cid, p.id).first();
+  if (!camp) return c.json({ error: "not found" }, 404);
+  const b = await c.req.json<any>().catch(() => ({}));
+  if (!["queued", "active", "replied", "converted", "unsubscribed", "bounced"].includes(b.status)) {
+    return c.json({ error: "invalid status" }, 400);
+  }
+  const row = await c.env.DB.prepare("SELECT email FROM campaign_prospects WHERE id=? AND campaign_id=?").bind(pid, cid).first<any>();
+  if (!row) return c.json({ error: "prospect not found" }, 404);
+  await c.env.DB.prepare("UPDATE campaign_prospects SET status=? WHERE id=?").bind(b.status, pid).run();
+  if (b.status === "unsubscribed") {
+    await c.env.DB.prepare("INSERT OR IGNORE INTO unsubscribes (email,reason) VALUES (?,?)").bind(row.email, "manual_opt_out").run();
+  }
+  return c.json({ ok: true });
+});
+
+app.post("/api/campaigns/:id/send-now", async (c: C) => {
+  const p = c.get("practice"), cid = c.req.param("id");
+  const camp = await c.env.DB.prepare("SELECT id FROM campaigns WHERE id=? AND practice_id=?").bind(cid, p.id).first();
+  if (!camp) return c.json({ error: "not found" }, 404);
+  const b = await c.req.json<any>().catch(() => ({}));
+  const res = await processDueCampaignSends(c.env, new URL(c.req.url).origin, {
+    campaignId: cid, dryRun: !!b.dry_run, maxSends: Math.min(50, Math.max(1, Number(b.limit) || 25)),
+  });
+  return c.json({ ok: true, ...res });
+});
+
+app.post("/api/campaigns/:id/test-email", async (c: C) => {
+  const p = c.get("practice"), u = c.get("user"), cid = c.req.param("id");
+  const camp = await c.env.DB.prepare("SELECT * FROM campaigns WHERE id=? AND practice_id=?").bind(cid, p.id).first<any>();
+  if (!camp) return c.json({ error: "not found" }, 404);
+  const b = await c.req.json<any>().catch(() => ({}));
+  const to = String(b.to ?? u.email).trim().toLowerCase();
+  if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(to)) return c.json({ error: "Enter a valid test email." }, 400);
+  const stepIdx = Math.max(0, Math.min(SEVEN_TOUCH_SEQUENCE.length - 1, (Math.floor(Number(b.step) || 1)) - 1));
+  const touch = SEVEN_TOUCH_SEQUENCE[stepIdx];
+  const rendered = renderTouchEmail(touch, {
+    origin: new URL(c.req.url).origin,
+    campaignId: camp.id,
+    sendId: "test-" + uid(),
+    senderName: camp.sender_name,
+    physicalAddress: camp.physical_address,
+    unsubToken: "test-preview",
+    prospect: { first_name: u.name.split(" ")[0], practice_name: p.name, state: "TX", specialty: camp.segment, doctor_count: p.doctor_count },
+  });
+  const fromAddr = c.env.OUTBOUND_FROM || `${camp.sender_name} <onboarding@resend.dev>`;
+  const res = await sendViaResend(c.env, {
+    from: fromAddr, to, replyTo: camp.reply_to,
+    subject: `[TEST Touch ${touch.step}/7] ${rendered.subject}`, text: rendered.text, html: rendered.html, unsubUrl: rendered.unsubUrl,
+  });
+  return res.ok ? c.json({ ok: true, provider_id: res.id, step: touch.step, to }) : c.json({ ok: false, error: res.error }, 502);
+});
+
+// Public CAN-SPAM 1-click unsubscribe + open/click tracking
+const handleUnsub = async (c: C) => {
+  const token = c.req.param("token") ?? "";
+  const row = await c.env.DB.prepare("SELECT id, email FROM campaign_prospects WHERE unsub_token=?").bind(token).first<any>();
+  if (row) {
+    await c.env.DB.batch([
+      c.env.DB.prepare("INSERT OR IGNORE INTO unsubscribes (email,reason) VALUES (?,?)").bind(row.email, "one_click_link"),
+      c.env.DB.prepare("UPDATE campaign_prospects SET status='unsubscribed' WHERE email=?").bind(row.email),
+    ]);
+  }
+  return c.html(`<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Unsubscribed — PROclaim MCP</title><link rel="stylesheet" href="/styles.css"></head><body><main class="wrap" style="max-width:540px;padding:64px 16px;text-align:center"><div class="card"><h1>You're unsubscribed</h1><p>We've removed your email from all PROclaim MCP outbound campaigns permanently. You will not receive further follow-ups.</p><p><a class="btn ghost sm" href="/">Return to PROclaim MCP</a></p></div></main></body></html>`);
+};
+app.get("/unsubscribe/:token", handleUnsub);
+app.post("/unsubscribe/:token", handleUnsub);
+
+app.get("/api/track/open/:file", async (c: C) => {
+  const id = (c.req.param("file") ?? "").replace(/\.gif$/i, "");
+  if (id && !id.startsWith("test-")) {
+    c.executionCtx.waitUntil(
+      c.env.DB.prepare("UPDATE email_sends SET opened_at=COALESCE(opened_at,datetime('now')) WHERE id=?").bind(id).run().catch(() => {})
+    );
+  }
+  return new Response(TRANSPARENT_GIF, { headers: { "content-type": "image/gif", "cache-control": "no-store" } });
+});
+
+app.get("/api/track/click/:id", async (c: C) => {
+  const id = c.req.param("id") ?? "";
+  const target = c.req.query("u") ?? "/";
+  const origin = new URL(c.req.url).origin;
+  let safeUrl = origin + "/";
+  try {
+    const parsed = new URL(target, origin);
+    if (parsed.origin === origin) safeUrl = parsed.toString();
+  } catch {}
+  if (id && !id.startsWith("test-")) {
+    c.executionCtx.waitUntil(
+      c.env.DB.prepare("UPDATE email_sends SET clicked_at=COALESCE(clicked_at,datetime('now')), opened_at=COALESCE(opened_at,datetime('now')) WHERE id=?").bind(id).run().catch(() => {})
+    );
+  }
+  return c.redirect(safeUrl, 302);
+});
+
 app.notFound((c) => (c.req.path.startsWith("/api/") ? c.json({ error: "not found" }, 404) : c.env.ASSETS.fetch(c.req.raw)));
 app.onError((e, c) => { console.error(e); return c.json({ error: "Internal error" }, 500); });
-export default app;
+export default {
+  fetch: app.fetch,
+  async scheduled(_event: ScheduledEvent, env: Env, ctx: ExecutionContext) {
+    ctx.waitUntil(processDueCampaignSends(env, "https://proclaim.zvalos.workers.dev", { maxSends: 100 }));
+  },
+};

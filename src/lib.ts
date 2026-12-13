@@ -8,6 +8,8 @@ export interface Env {
   LEAD_WEBHOOK_URL?: string;
   GOOGLE_CLIENT_ID?: string;
   GOOGLE_CLIENT_SECRET?: string;
+  RESEND_API_KEY?: string;
+  OUTBOUND_FROM?: string;
 }
 
 export const BONUS_DEADLINE = "2026-12-31";

@@ -1,0 +1,238 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Nationwide 7-Touch Email Campaigns — PROclaim MCP</title><link rel="stylesheet" href="/styles.css"></head><body>
+<header class="top"><div class="wrap" id="nav"></div></header>
+<main class="wrap" style="padding-top:28px;padding-bottom:60px">
+<h1>Nationwide 7-Touch Email Campaign Engine</h1>
+<p style="color:var(--muted);margin-bottom:18px">Engineered for the <strong>5–7 no's before 1 yes</strong> rule — automated 34-day, 7-touch nationwide outreach (Days 0, 3, 7, 12, 18, 25, 34) with Cloudflare Cron delivery, Resend API, open/click tracking, CAN-SPAM 1-click unsubscribe, and live 50-state CMS NPPES clinic discovery.</p>
+
+<div class="bonus" id="envbar">Checking Resend &amp; Cron status…</div>
+
+<div class="grid" style="margin-bottom:20px;align-items:start">
+  <div class="card">
+    <h3>1. Create Nationwide Campaign</h3>
+    <form class="stack" id="cf">
+      <label>Campaign name<input name="name" value="Nationwide 50-State Urgent Care — 7-Touch" required></label>
+      <div class="row">
+        <label style="flex:1">Target vertical
+          <select name="segment">
+            <option>Urgent Care</option>
+            <option>Primary Care / Family Medicine</option>
+            <option>RCM / Billing Company</option>
+            <option>Healthcare AI / EHR</option>
+            <option>Multi-Specialty Group</option>
+          </select>
+        </label>
+        <label style="flex:1">States (<code>ALL</code> = 50 states + DC)<input name="states" value="ALL" required></label>
+      </div>
+      <div class="row">
+        <label style="flex:1">Daily send cap<input name="daily_cap" type="number" min="1" max="500" value="50" required></label>
+        <label style="flex:1">Sender display name<input name="sender_name" value="Zack at PROclaim MCP" required></label>
+      </div>
+      <div class="row">
+        <label style="flex:1">Reply-To email<input name="reply_to" type="email" required></label>
+        <label style="flex:1">CAN-SPAM physical address<input name="physical_address" value="PROclaim MCP · United States" required></label>
+      </div>
+      <div class="msg" id="cm" hidden></div>
+      <button class="btn">Create 7-Touch Campaign</button>
+    </form>
+  </div>
+
+  <div class="card">
+    <h3>2. Nationwide 50-State CMS NPPES Clinic Finder</h3>
+    <p style="color:var(--muted);font-size:.88rem;margin-top:0">Pull real licensed US clinics &amp; authorized officials directly from the official federal CMS NPPES NPI Registry for any state.</p>
+    <div class="row" style="margin-bottom:10px">
+      <select id="n-state" style="width:90px"></select>
+      <input id="n-tax" value="Urgent Care" style="flex:1" placeholder="Taxonomy, e.g. Urgent Care, Family Medicine">
+      <button class="btn sm" id="n-go" type="button">Search NPI Registry</button>
+    </div>
+    <div id="n-out" style="max-height:240px;overflow:auto;font-size:.84rem"></div>
+  </div>
+</div>
+
+<div class="card" style="margin-bottom:20px">
+  <h3>Your Campaigns</h3>
+  <div class="tbl"><table><thead><tr><th>Campaign</th><th>States</th><th>Status</th><th>Prospects</th><th>Sent</th><th>Opens</th><th>Clicks</th><th>Replied</th><th>Converted</th><th></th></tr></thead><tbody id="crows"></tbody></table></div>
+  <p id="nocamps" hidden style="color:var(--muted)">No campaigns yet — create your first nationwide 7-touch campaign above.</p>
+</div>
+
+<div id="detail" hidden>
+  <div class="card" style="margin-bottom:20px">
+    <div class="row" style="justify-content:space-between">
+      <div>
+        <h2 id="d-title" style="margin-bottom:4px"></h2>
+        <p id="d-sub" style="margin:0;color:var(--muted);font-size:.9rem"></p>
+      </div>
+      <div class="row">
+        <button class="btn sm" id="btn-activate" type="button">Activate Drip</button>
+        <button class="btn ghost sm" id="btn-pause" type="button">Pause</button>
+        <button class="btn ghost sm" id="btn-dry" type="button">Dry-Run Preview</button>
+        <button class="btn sm" id="btn-send" type="button" style="background:var(--ok)">Send Due Batch Now</button>
+      </div>
+    </div>
+    <div class="row" style="margin-top:14px;padding-top:14px;border-top:1px solid var(--line)">
+      <input id="t-to" type="email" placeholder="Send test touch to email…" style="max-width:260px">
+      <select id="t-step" style="width:auto">
+        <option value="1">Touch 1 (Day 0)</option><option value="2">Touch 2 (Day 3)</option><option value="3">Touch 3 (Day 7)</option>
+        <option value="4">Touch 4 (Day 12)</option><option value="5">Touch 5 (Day 18)</option><option value="6">Touch 6 (Day 25)</option><option value="7">Touch 7 (Day 34)</option>
+      </select>
+      <button class="btn ghost sm" id="btn-test" type="button">Send Test Email</button>
+    </div>
+    <div id="d-msg" class="msg" hidden></div>
+    <pre id="d-pre" hidden style="margin-top:12px;max-height:240px"></pre>
+  </div>
+
+  <div class="card" style="margin-bottom:20px">
+    <h3>Bulk Import Prospects (CSV)</h3>
+    <p style="color:var(--muted);font-size:.86rem;margin-top:0">Format: <code>email, first_name, practice_name, state, specialty, doctor_count</code> (global unsubscribes &amp; duplicates are automatically skipped).</p>
+    <textarea id="csv" rows="4" placeholder="owner@texasurgentcare.com, Sarah, Texas Urgent Care, TX, Urgent Care, 5&#10;director@midwestclinic.com, David, Midwest Family Care, IL, Primary Care, 3"></textarea>
+    <div class="row" style="margin-top:10px">
+      <button class="btn sm" id="btn-import" type="button">Import Prospects into 7-Touch Sequence</button>
+      <span id="imp-msg" style="font-size:.88rem;color:var(--muted)"></span>
+    </div>
+  </div>
+
+  <div class="card" style="margin-bottom:20px">
+    <h3>Prospect Pipeline (Auto-Stops on Reply, Conversion, or Unsubscribe)</h3>
+    <div class="tbl"><table><thead><tr><th>Email</th><th>Practice</th><th>State</th><th>Step</th><th>Status</th><th>Next Send</th><th>Actions</th></tr></thead><tbody id="prows"></tbody></table></div>
+  </div>
+</div>
+
+<div class="card">
+  <h3>The 7-Touch Nationwide Cadence (5–7 No's → 1 Yes)</h3>
+  <p style="color:var(--muted);font-size:.9rem">Every touch hits a distinct angle with automatic personalization, tracked CTAs, open pixel, and 1-click CAN-SPAM unsubscribe.</p>
+  <div id="seq"></div>
+</div>
+</main>
+
+<script src="/app.js"></script><script>
+let selectedId = null;
+(async () => {
+  const u = await me();
+  if (!u) return;
+  nav(u.user, "/campaigns.html");
+  cf.reply_to.value = u.user.email;
+  document.getElementById("t-to").value = u.user.email;
+
+  const seq = await api("/api/campaigns/sequence");
+  envbar.textContent = `${seq.resend_configured ? "✅ Resend API connected" : "⚠️ RESEND_API_KEY missing"} · From: ${seq.outbound_from} · Automated Cron: ${seq.cron_schedule}`;
+  document.getElementById("n-state").innerHTML = seq.states.map((s) => `<option ${s === "TX" ? "selected" : ""}>${s}</option>`).join("");
+  document.getElementById("seq").innerHTML = seq.touches.map((t) => `
+    <details style="border:1px solid var(--line);border-radius:10px;padding:12px 14px;margin-bottom:10px;background:var(--bg)">
+      <summary style="cursor:pointer;font-weight:700">Touch ${t.step}/7 · Day ${t.dayOffset} — ${esc(t.angle)} <span style="color:var(--muted);font-weight:400">(${esc(t.subject)})</span></summary>
+      <pre style="margin-top:10px;background:var(--card)">${esc(t.text)}</pre>
+    </details>`).join("");
+
+  async function loadList() {
+    const r = await api("/api/campaigns");
+    nocamps.hidden = r.campaigns.length > 0;
+    crows.innerHTML = r.campaigns.map((c) => `<tr>
+      <td><strong>${esc(c.name)}</strong><br><small style="color:var(--muted)">${esc(c.segment)} · cap ${c.daily_cap}/day</small></td>
+      <td>${esc(c.states)}</td>
+      <td><span class="pill">${esc(c.status)}</span></td>
+      <td>${c.total_prospects}</td><td>${c.emails_sent}</td><td>${c.opens}</td><td>${c.clicks}</td><td>${c.replied}</td><td>${c.converted}</td>
+      <td><button class="btn ghost sm" data-open="${esc(c.id)}">Manage</button></td>
+    </tr>`).join("");
+    if (!selectedId && r.campaigns[0]) openCampaign(r.campaigns[0].id);
+  }
+
+  async function openCampaign(id) {
+    selectedId = id;
+    const r = await api("/api/campaigns/" + id);
+    const c = r.campaign;
+    detail.hidden = false;
+    document.getElementById("d-title").textContent = `${c.name} [${c.status.toUpperCase()}]`;
+    document.getElementById("d-sub").textContent = `States: ${c.states} · Segment: ${c.segment} · Daily cap: ${c.daily_cap} · Reply-To: ${c.reply_to}`;
+    prows.innerHTML = r.prospects.map((p) => `<tr>
+      <td>${esc(p.email)}<br><small style="color:var(--muted)">${esc(p.first_name || "")}</small></td>
+      <td>${esc(p.practice_name || "—")}</td>
+      <td>${esc(p.state || "—")}</td>
+      <td>${p.current_step}/7</td>
+      <td><span class="pill">${esc(p.status)}</span></td>
+      <td><small>${esc(p.next_send_at || "")}</small></td>
+      <td class="row">
+        <button class="btn ghost sm" data-pst="${esc(p.id)}:replied">Replied</button>
+        <button class="btn ghost sm" data-pst="${esc(p.id)}:converted">Converted</button>
+        <button class="btn ghost sm" data-pst="${esc(p.id)}:unsubscribed">Opt-out</button>
+      </td>
+    </tr>`).join("") || `<tr><td colspan="7" style="color:var(--muted)">No prospects imported yet. Paste CSV above to enroll practices into Touch 1–7.</td></tr>`;
+  }
+
+  cf.onsubmit = async (e) => {
+    e.preventDefault();
+    try {
+      const r = await api("/api/campaigns", { method: "POST", body: Object.fromEntries(new FormData(cf)) });
+      show(cm, "Campaign created. Import prospects below and click Activate Drip.", "ok");
+      await loadList();
+      openCampaign(r.id);
+    } catch (x) { show(cm, x.message, "err"); }
+  };
+
+  crows.onclick = (e) => { if (e.target.dataset.open) openCampaign(e.target.dataset.open); };
+  prows.onclick = async (e) => {
+    if (!e.target.dataset.pst || !selectedId) return;
+    const [pid, status] = e.target.dataset.pst.split(":");
+    await api(`/api/campaigns/${selectedId}/prospects/${pid}/status`, { method: "POST", body: { status } });
+    openCampaign(selectedId); loadList();
+  };
+
+  document.getElementById("btn-activate").onclick = async () => {
+    if (!selectedId) return;
+    await api("/api/campaigns/" + selectedId, { method: "PATCH", body: { status: "active" } });
+    show(document.getElementById("d-msg"), "Campaign ACTIVE — Cloudflare Cron will automatically drip touches Mon–Fri 14:00 UTC.", "ok");
+    loadList(); openCampaign(selectedId);
+  };
+  document.getElementById("btn-pause").onclick = async () => {
+    if (!selectedId) return;
+    await api("/api/campaigns/" + selectedId, { method: "PATCH", body: { status: "paused" } });
+    show(document.getElementById("d-msg"), "Campaign paused.", "ok");
+    loadList(); openCampaign(selectedId);
+  };
+  document.getElementById("btn-dry").onclick = async () => {
+    if (!selectedId) return;
+    const r = await api(`/api/campaigns/${selectedId}/send-now`, { method: "POST", body: { dry_run: true } });
+    const pre = document.getElementById("d-pre");
+    pre.hidden = false;
+    pre.textContent = JSON.stringify(r, null, 2);
+  };
+  document.getElementById("btn-send").onclick = async () => {
+    if (!selectedId || !confirm("Send due emails via Resend right now?")) return;
+    const r = await api(`/api/campaigns/${selectedId}/send-now`, { method: "POST", body: { dry_run: false } });
+    show(document.getElementById("d-msg"), `Batch complete: ${r.sent} sent, ${r.failed} failed, ${r.skipped_unsub} suppressed.`, r.failed ? "err" : "ok");
+    const pre = document.getElementById("d-pre"); pre.hidden = !r.previews.length; pre.textContent = JSON.stringify(r.previews, null, 2);
+    loadList(); openCampaign(selectedId);
+  };
+  document.getElementById("btn-test").onclick = async () => {
+    if (!selectedId) return;
+    try {
+      const r = await api(`/api/campaigns/${selectedId}/test-email`, {
+        method: "POST",
+        body: { to: document.getElementById("t-to").value, step: Number(document.getElementById("t-step").value) },
+      });
+      show(document.getElementById("d-msg"), `Test Touch ${r.step} sent to ${r.to} (Resend ID: ${r.provider_id}).`, "ok");
+    } catch (x) { show(document.getElementById("d-msg"), x.message, "err"); }
+  };
+  document.getElementById("btn-import").onclick = async () => {
+    if (!selectedId) return;
+    try {
+      const r = await api(`/api/campaigns/${selectedId}/prospects`, { method: "POST", body: { csv: document.getElementById("csv").value } });
+      document.getElementById("imp-msg").textContent = `Imported ${r.imported}, skipped ${r.skipped}.`;
+      document.getElementById("csv").value = "";
+      openCampaign(selectedId); loadList();
+    } catch (x) { document.getElementById("imp-msg").textContent = x.message; }
+  };
+
+  document.getElementById("n-go").onclick = async () => {
+    const out = document.getElementById("n-out");
+    out.textContent = "Querying official CMS NPPES Registry…";
+    try {
+      const r = await api(`/api/campaigns/nppes?state=${encodeURIComponent(document.getElementById("n-state").value)}&taxonomy=${encodeURIComponent(document.getElementById("n-tax").value)}&limit=25`);
+      out.innerHTML = `<p style="margin:0 0 8px"><strong>${r.count}</strong> licensed practices in <strong>${esc(r.state)}</strong>:</p>` +
+        `<table><thead><tr><th>Practice</th><th>Official</th><th>City</th><th>NPI</th><th>Phone</th></tr></thead><tbody>` +
+        r.practices.map((p) => `<tr><td>${esc(p.practice_name)}</td><td>${esc(p.contact_name || "—")}</td><td>${esc(p.city)}</td><td><code>${esc(p.npi)}</code></td><td>${esc(p.phone)}</td></tr>`).join("") +
+        `</tbody></table>`;
+    } catch (x) { out.textContent = x.message; }
+  };
+
+  loadList();
+})();
+</script></body></html>
