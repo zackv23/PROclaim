@@ -33,10 +33,16 @@ await check("GET /robots.txt + /sitemap.xml + /llms.txt + /.well-known/mcp.json"
   const mj = await mc.json();
   return rb.status === 200 && sm.status === 200 && lm.status === 200 && mc.status === 200 && mj.tools?.length === 10;
 });
-await check("GET /api/health (ok + DB + 10 tools + encryption + live Stripe)", async () => {
+await check("GET /api/health (ok + DB + 10 tools + encryption + live Stripe + Google OAuth)", async () => {
   const r = await fetch(base + "/api/health");
   const j = await r.json();
-  return r.status === 200 && j.ok === true && j.database === "ok" && j.mcp_tools === 10 && j.credential_encryption === true && j.stripe_billing === true;
+  return r.status === 200 && j.ok === true && j.database === "ok" && j.mcp_tools === 10 && j.credential_encryption === true && j.stripe_billing === true && j.google_oauth === true;
+});
+await check("GET /api/auth/google (302 to accounts.google.com with PKCE S256)", async () => {
+  const r = await fetch(base + "/api/auth/google", { redirect: "manual" });
+  const loc = r.headers.get("location") || "";
+  const sc = r.headers.get("set-cookie") || "";
+  return r.status === 302 && loc.startsWith("https://accounts.google.com/o/oauth2/v2/auth?") && loc.includes("code_challenge_method=S256") && sc.includes("oauth_state=");
 });
 await check("POST /api/demo/precheck (live E/M + add-on model)", async () => {
   const r = await fetch(base + "/api/demo/precheck", {

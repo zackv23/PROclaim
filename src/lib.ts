@@ -6,6 +6,8 @@ export interface Env {
   STRIPE_SECRET_KEY?: string;
   STRIPE_WEBHOOK_SECRET?: string;
   LEAD_WEBHOOK_URL?: string;
+  GOOGLE_CLIENT_ID?: string;
+  GOOGLE_CLIENT_SECRET?: string;
 }
 
 export const BONUS_DEADLINE = "2026-12-31";
@@ -95,6 +97,20 @@ By signing, the signer confirms they are authorized to bind the Covered Entity t
 export const PREAUTH_CARCS = ["15", "197", "198"];
 export const PREAUTH_RATE = 0.03;      // 3% of denied pre-auth claims
 export const OTHER_RATE = 1 / 3;       // 1/3 of all other denied claims
+
+export function base64Url(bytes: Uint8Array | ArrayBuffer) {
+  const arr = bytes instanceof Uint8Array ? bytes : new Uint8Array(bytes);
+  let bin = "";
+  for (const b of arr) bin += String.fromCharCode(b);
+  return btoa(bin).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+}
+export async function pkceChallenge(verifier: string) {
+  return base64Url(await crypto.subtle.digest("SHA-256", enc.encode(verifier)));
+}
+export async function hmacHex(secret: string, msg: string) {
+  const key = await crypto.subtle.importKey("raw", enc.encode(secret), { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
+  return hex(await crypto.subtle.sign("HMAC", key, enc.encode(msg)));
+}
 
 export async function verifyStripeSignature(payload: string, sigHeader: string, secret: string): Promise<boolean> {
   const parts = Object.fromEntries(sigHeader.split(",").map((kv) => kv.split("=").map((x) => x.trim())));

@@ -17,6 +17,9 @@ const edi = "ISA*00*          *00*          *ZZ*PAYERID        *ZZ*PROVIDERID   
 // Public marketing, SEO, AEO, agent discovery & live demo endpoints
 let r = await call("/"); ok("hero page", r.status === 200 && /\$5,000/.test(r.j) && /PROclaim MCP/.test(r.j));
 r = await call("/api/health"); ok("health endpoint", r.status === 200 && r.j.ok === true && r.j.mcp_tools === 10, r.j);
+r = await call("/api/auth/providers"); ok("auth providers endpoint", r.status === 200 && r.j.password === true && typeof r.j.google === "boolean", r.j);
+r = await call("/login.html"); ok("login page has Google button", r.status === 200 && /Continue with Google/.test(r.j));
+r = await call("/signup.html"); ok("signup page has Google button", r.status === 200 && /Continue with Google/.test(r.j));
 r = await call("/robots.txt"); ok("robots.txt", r.status === 200 && /Sitemap:/.test(r.j));
 r = await call("/sitemap.xml"); ok("sitemap.xml", r.status === 200 && /<urlset/.test(r.j));
 r = await call("/llms.txt"); ok("llms.txt", r.status === 200 && /PROclaim MCP/.test(r.j));

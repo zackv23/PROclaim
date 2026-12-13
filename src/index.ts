@@ -2,7 +2,7 @@ import { Hono, type Context } from "hono";
 import { getCookie, setCookie, deleteCookie } from "hono/cookie";
 import {
   type Env, BONUS_DEADLINE, CLAIM_STATUSES, FORM_VERSION, HIPAA_FORM_TEXT, bonusForDoctors,
-  PREAUTH_CARCS, decryptJson, encryptJson, feesAndCredit, hashPassword, randomHex, safeEqual, sha256Hex, uid, verifyStripeSignature,
+  PREAUTH_CARCS, base64Url, decryptJson, encryptJson, feesAndCredit, hashPassword, hmacHex, pkceChallenge, randomHex, safeEqual, sha256Hex, uid, verifyStripeSignature,
 } from "./lib";
 import { carcInfo, draftAppeal, looksLike835, parse835, parseCsv, type Denial } from "./eras";
 import { importDenials } from "./claims";
@@ -10,7 +10,7 @@ import { handleMcp } from "./mcp";
 import { precheckBatch, precheckVisit, type Visit } from "./precheck";
 import { checkClaim, checkClaimBatch, type Claim } from "./claimcheck";
 
-type Vars = { user: { id: string; email: string; name: string; practice_id: string }; practice: { id: string; name: string; doctor_count: number; bonus_cents: number } };
+type Vars = { user: { id: string; email: string; name: string; practice_id: string; auth_provider: string }; practice: { id: string; name: string; doctor_count: number; bonus_cents: number } };
 type C = Context<{ Bindings: Env; Variables: Vars }>;
 
 const app = new Hono<{ Bindings: Env; Variables: Vars }>();
@@ -49,6 +49,7 @@ app.get("/api/health", async (c: C) => {
     file_storage: !!c.env.FILES,
     credential_encryption: !!c.env.ENCRYPTION_KEY,
     stripe_billing: !!c.env.STRIPE_SECRET_KEY,
+    google_oauth: !!(c.env.GOOGLE_CLIENT_ID && c.env.GOOGLE_CLIENT_SECRET),
     mcp_url: new URL("/mcp", c.req.url).toString(),
   });
 });
@@ -204,11 +205,11 @@ const requireAuth = async (c: C, next: () => Promise<void>) => {
   const token = getCookie(c, "session");
   if (!token) return c.json({ error: "unauthenticated" }, 401);
   const row = await c.env.DB.prepare(
-    `SELECT u.id, u.email, u.name, u.practice_id, p.name pname, p.doctor_count, p.bonus_cents
+    `SELECT u.id, u.email, u.name, u.practice_id, COALESCE(u.auth_provider,'password') auth_provider, p.name pname, p.doctor_count, p.bonus_cents
      FROM sessions s JOIN users u ON u.id=s.user_id JOIN practices p ON p.id=u.practice_id
      WHERE s.token_hash=? AND s.expires_at > ?`).bind(await sha256Hex(token), new Date().toISOString()).first<any>();
   if (!row) return c.json({ error: "unauthenticated" }, 401);
-  c.set("user", { id: row.id, email: row.email, name: row.name, practice_id: row.practice_id });
+  c.set("user", { id: row.id, email: row.email, name: row.name, practice_id: row.practice_id, auth_provider: row.auth_provider });
   c.set("practice", { id: row.practice_id, name: row.pname, doctor_count: row.doctor_count, bonus_cents: row.bonus_cents });
   await next();
 };
@@ -257,6 +258,110 @@ app.post("/api/auth/logout", async (c: C) => {
   return c.json({ ok: true });
 });
 
+// ---------- Google OAuth 2.0 + OIDC PKCE ----------
+app.get("/api/auth/providers", (c: C) =>
+  c.json({ password: true, google: !!(c.env.GOOGLE_CLIENT_ID && c.env.GOOGLE_CLIENT_SECRET) }));
+
+const safeNext = (v: string | undefined, fallback = "/dashboard.html") =>
+  v && /^\/(?!\/)/.test(v) ? v : fallback;
+
+app.get("/api/auth/google", async (c: C) => {
+  if (!c.env.GOOGLE_CLIENT_ID || !c.env.GOOGLE_CLIENT_SECRET) {
+    return c.redirect("/login.html?error=" + encodeURIComponent("Google sign-in is not configured on this server."));
+  }
+  const state = randomHex(24);
+  const verifier = base64Url(crypto.getRandomValues(new Uint8Array(32)));
+  const challenge = await pkceChallenge(verifier);
+  const next = safeNext(c.req.query("next"));
+  const doctors = Math.max(1, Math.min(1000, Math.floor(Number(c.req.query("doctors")) || 1)));
+  const payload = base64Url(new TextEncoder().encode(JSON.stringify({ state, verifier, next, doctors, exp: Date.now() + 600_000 })));
+  const sig = await hmacHex(c.env.GOOGLE_CLIENT_SECRET, payload);
+  setCookie(c, "oauth_state", `${payload}.${sig}`, {
+    httpOnly: true, secure: new URL(c.req.url).protocol === "https:", sameSite: "Lax", path: "/api/auth/google", maxAge: 600,
+  });
+  const origin = new URL(c.req.url).origin;
+  const params = new URLSearchParams({
+    client_id: c.env.GOOGLE_CLIENT_ID,
+    redirect_uri: `${origin}/api/auth/google/callback`,
+    response_type: "code",
+    scope: "openid email profile",
+    state,
+    code_challenge: challenge,
+    code_challenge_method: "S256",
+    prompt: "select_account",
+  });
+  return c.redirect(`https://accounts.google.com/o/oauth2/v2/auth?${params.toString()}`);
+});
+
+app.get("/api/auth/google/callback", async (c: C) => {
+  const fail = (msg: string) => c.redirect("/login.html?error=" + encodeURIComponent(msg));
+  if (!c.env.GOOGLE_CLIENT_ID || !c.env.GOOGLE_CLIENT_SECRET) return fail("Google sign-in is not configured.");
+  const errParam = c.req.query("error");
+  if (errParam) return fail(errParam === "access_denied" ? "Google sign-in was cancelled." : `Google sign-in failed (${errParam}).`);
+  const code = c.req.query("code") ?? "";
+  const state = c.req.query("state") ?? "";
+  const rawCookie = getCookie(c, "oauth_state") ?? "";
+  deleteCookie(c, "oauth_state", { path: "/api/auth/google" });
+  const [payload, sig] = rawCookie.split(".");
+  if (!code || !state || !payload || !sig) return fail("Invalid or expired Google sign-in session. Please try again.");
+  const expectedSig = await hmacHex(c.env.GOOGLE_CLIENT_SECRET, payload);
+  if (!safeEqual(sig, expectedSig)) return fail("Sign-in verification failed. Please try again.");
+  let st: { state: string; verifier: string; next: string; doctors: number; exp: number };
+  try {
+    const pad = payload.replace(/-/g, "+").replace(/_/g, "/") + "=".repeat((4 - (payload.length % 4)) % 4);
+    st = JSON.parse(atob(pad));
+  } catch { return fail("Corrupted sign-in state. Please try again."); }
+  if (!safeEqual(state, st.state) || Date.now() > st.exp) return fail("Google sign-in expired. Please try again.");
+
+  const origin = new URL(c.req.url).origin;
+  const tokRes = await fetch("https://oauth2.googleapis.com/token", {
+    method: "POST",
+    headers: { "content-type": "application/x-www-form-urlencoded" },
+    body: new URLSearchParams({
+      code,
+      client_id: c.env.GOOGLE_CLIENT_ID,
+      client_secret: c.env.GOOGLE_CLIENT_SECRET,
+      redirect_uri: `${origin}/api/auth/google/callback`,
+      grant_type: "authorization_code",
+      code_verifier: st.verifier,
+    }).toString(),
+  });
+  const tokJson = await tokRes.json<any>().catch(() => ({}));
+  if (!tokRes.ok || !tokJson.access_token) return fail("Could not verify Google sign-in. Please try again.");
+
+  const uiRes = await fetch("https://openidconnect.googleapis.com/v1/userinfo", {
+    headers: { authorization: `Bearer ${tokJson.access_token}` },
+  });
+  const profile = await uiRes.json<any>().catch(() => ({}));
+  const sub = String(profile.sub ?? "").trim();
+  const email = String(profile.email ?? "").trim().toLowerCase();
+  const displayName = String(profile.name ?? email.split("@")[0] ?? "Provider").trim().slice(0, 120);
+  if (!sub || !email || profile.email_verified !== true) return fail("A verified Google email address is required.");
+
+  let u = await c.env.DB.prepare("SELECT id, practice_id, google_sub FROM users WHERE google_sub=? OR email=? LIMIT 1").bind(sub, email).first<any>();
+  if (u) {
+    if (!u.google_sub) {
+      await c.env.DB.prepare("UPDATE users SET google_sub=? WHERE id=?").bind(sub, u.id).run();
+    }
+    await startSession(c, u.id);
+    await audit(c, u.practice_id, u.id, "login_google");
+    return c.redirect(safeNext(st.next));
+  }
+
+  const practiceId = uid(), userId = uid();
+  const doctors = Math.max(1, Math.min(1000, Math.floor(Number(st.doctors) || 1)));
+  const { hash, salt } = await hashPassword(randomHex(32));
+  const practiceName = `${displayName}'s Practice`;
+  await c.env.DB.batch([
+    c.env.DB.prepare("INSERT INTO practices (id,name,doctor_count,bonus_cents) VALUES (?,?,?,?)").bind(practiceId, practiceName, doctors, bonusForDoctors(doctors)),
+    c.env.DB.prepare("INSERT INTO users (id,practice_id,email,name,password_hash,password_salt,google_sub,auth_provider) VALUES (?,?,?,?,?,?,?,?)")
+      .bind(userId, practiceId, email, displayName, hash, salt, sub, "google"),
+  ]);
+  await startSession(c, userId);
+  await audit(c, practiceId, userId, "signup_google");
+  return c.redirect("/hipaa.html");
+});
+
 app.use("/api/me", requireAuth); app.use("/api/account", requireAuth); app.use("/api/hipaa", requireAuth);
 app.use("/api/summary", requireAuth); app.use("/api/claims/*", requireAuth); app.use("/api/claims", requireAuth);
 app.use("/api/uploads", requireAuth); app.use("/api/files/*", requireAuth); app.use("/api/files", requireAuth);
@@ -272,9 +377,11 @@ app.delete("/api/account", async (c: C) => {
   const b = await c.req.json<any>().catch(() => ({}));
   const u = c.get("user"), p = c.get("practice");
   if (b.confirm !== "DELETE") return c.json({ error: 'Type DELETE to confirm.' }, 400);
-  const row = await c.env.DB.prepare("SELECT password_hash, password_salt FROM users WHERE id=?").bind(u.id).first<any>();
-  const { hash } = await hashPassword(String(b.password ?? ""), row.password_salt);
-  if (!safeEqual(hash, row.password_hash)) return c.json({ error: "Incorrect password." }, 403);
+  const row = await c.env.DB.prepare("SELECT password_hash, password_salt, COALESCE(auth_provider,'password') auth_provider FROM users WHERE id=?").bind(u.id).first<any>();
+  if (row.auth_provider !== "google") {
+    const { hash } = await hashPassword(String(b.password ?? ""), row.password_salt);
+    if (!safeEqual(hash, row.password_hash)) return c.json({ error: "Incorrect password." }, 403);
+  }
   // Remove stored files, then every row belonging to the practice (cascades).
   const bucket = c.env.FILES;
   let cursor: string | undefined;
