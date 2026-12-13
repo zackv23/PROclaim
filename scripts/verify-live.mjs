@@ -1,0 +1,75 @@
+// Post-deploy & synthetic uptime verifier for https://proclaim.zvalos.workers.dev (read-only / stateless).
+const base = (process.env.LIVE_URL ?? "https://proclaim.zvalos.workers.dev").replace(/\/$/, "");
+const check = async (name, fn) => {
+  try {
+    const ok = await fn();
+    console.log((ok ? "PASS " : "FAIL ") + name);
+    if (!ok) process.exitCode = 1;
+  } catch (e) {
+    console.log("FAIL " + name + " -> " + e.message);
+    process.exitCode = 1;
+  }
+};
+
+await check("GET / (200 + brand + tagline + $5,000)", async () => {
+  const r = await fetch(base + "/");
+  const t = await r.text();
+  return r.status === 200 && /PROclaim MCP/.test(t) && /category/i.test(t) && /\$5,000/.test(t);
+});
+await check("GET /protocol.html (200 + 10 tools)", async () => {
+  const r = await fetch(base + "/protocol.html");
+  const t = await r.text();
+  return r.status === 200 && /precheck_visit/.test(t) && /scrub_claim/.test(t);
+});
+await check("GET /og-card.jpg (200 image)", async () => {
+  const r = await fetch(base + "/og-card.jpg");
+  return r.status === 200 && (r.headers.get("content-type") || "").startsWith("image/");
+});
+await check("GET /robots.txt + /sitemap.xml + /llms.txt + /.well-known/mcp.json", async () => {
+  const [rb, sm, lm, mc] = await Promise.all([
+    fetch(base + "/robots.txt"), fetch(base + "/sitemap.xml"),
+    fetch(base + "/llms.txt"), fetch(base + "/.well-known/mcp.json"),
+  ]);
+  const mj = await mc.json();
+  return rb.status === 200 && sm.status === 200 && lm.status === 200 && mc.status === 200 && mj.tools?.length === 10;
+});
+await check("GET /api/health (ok + DB + 10 tools + encryption)", async () => {
+  const r = await fetch(base + "/api/health");
+  const j = await r.json();
+  return r.status === 200 && j.ok === true && j.database === "ok" && j.mcp_tools === 10 && j.credential_encryption === true;
+});
+await check("POST /api/demo/precheck (live E/M + add-on model)", async () => {
+  const r = await fetch(base + "/api/demo/precheck", {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({
+      patient_type: "established", billed: ["99213"], minutes: 32,
+      note: "Assessment: asthma exacerbation, moderate. DuoNeb nebulizer treatment given in clinic. Prednisone 40 mg daily x 5 days prescribed. Total time 32 minutes.",
+    }),
+  });
+  const j = await r.json();
+  return r.status === 200 && j.result?.supported_em === "99214" && j.result?.flags?.some((f) => f.code === "94640");
+});
+await check("POST /api/demo/scrub (live CMS-1500 scrubber)", async () => {
+  const r = await fetch(base + "/api/demo/scrub", {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({
+      claim: {
+        claim_id: "LIVE-CHECK", test_claim: true, form: "CMS-1500", submitted_date: "2026-11-15",
+        payer: { type: "medicare", payer_id: "TSTMCR01", name: "Medicare Part B (TEST)" },
+        subscriber: { member_id: "TEST-MCR-55109", first: "Morgan", last: "Clean" },
+        patient: { dob: "1955-06-18", first: "Morgan", last: "Clean", sex: "F", address: { line1: "12 Pine Rd", city: "Chicago", state: "IL", zip: "60611" } },
+        billing_provider: { npi: "9000000007", name: "Clean Clinic Test", taxonomy: "261QU0200X", address: { line1: "400 Lake St", city: "Chicago", state: "IL", zip: "606114321" } },
+        rendering_provider: { npi: "9000000007", first: "Sam", last: "Doctor", taxonomy: "207Q00000X" },
+        claim_info: { place_of_service: "11", diagnoses: ["J020"], total_charge: 145 },
+        lines: [
+          { line: 1, dos_from: "2026-11-10", place_of_service: "11", cpt: "99213", modifiers: [], units: 1, dx_pointers: ["A"], charge: 120 },
+          { line: 2, dos_from: "2026-11-10", place_of_service: "11", cpt: "87880", modifiers: ["QW"], units: 1, dx_pointers: ["A"], charge: 25 },
+        ],
+      },
+    }),
+  });
+  const j = await r.json();
+  return r.status === 200 && j.result?.flags?.length === 0;
+});

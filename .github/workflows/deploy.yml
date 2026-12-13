@@ -1,4 +1,4 @@
-name: Deploy to Cloudflare
+name: Deploy to Cloudflare & Verify Live
 
 on:
   push:
@@ -20,7 +20,8 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm run typecheck
-      # Apply D1 migrations to the production database, then deploy the Worker + static assets.
+      - run: npm run test:precheck
+      - run: npm run test:synthetic
       - name: Apply D1 migrations
         uses: cloudflare/wrangler-action@v3
         with:
@@ -33,3 +34,5 @@ jobs:
           apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
           command: deploy
+      - name: Verify live production endpoints
+        run: npm run verify:live

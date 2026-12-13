@@ -22,7 +22,13 @@ const ST=["new","in_review","appealed","resubmitted","paid","written_off"];
   bonus.textContent=`🎉 Year-end sign-up bonus: up to ${money(s.bonus_cents)} in billing credit, matched dollar for dollar (${u.practice.doctor_count} doctor${u.practice.doctor_count>1?"s":""}). Offer ends ${s.bonus_deadline}.`;
   steps.innerHTML=s.steps.map(x=>`<li class="${x.done?"done":""}"><span class="dot">${x.done?"✓":""}</span>${x.href&&!x.done?`<a href="${esc(x.href)}">${esc(x.label)}</a>`:esc(x.label)}</li>`).join("");
   const b=s.billing;billing.innerHTML=`<h3>Billing &amp; bonus credit</h3><p style="margin:0 0 8px;color:var(--muted)">Fees: 3% of denied pre-auth claims + ⅓ of all other denied claims. Your bonus matches fees dollar for dollar as billing credit.</p>
-  <div class="row" style="gap:24px"><div><b>${money(b.fee_cents)}</b><br><small>Fees</small></div><div><b>${money(b.credit_applied_cents)}</b><br><small>Bonus credit applied</small></div><div><b>${money(b.credit_remaining_cents)}</b><br><small>Credit remaining</small></div><div><b>${money(b.amount_due_cents)}</b><br><small>Amount due</small></div></div>`;
+  <div class="row" style="gap:24px;justify-content:space-between">
+    <div class="row" style="gap:24px"><div><b>${money(b.fee_cents)}</b><br><small>Fees</small></div><div><b>${money(b.credit_applied_cents)}</b><br><small>Bonus credit applied</small></div><div><b>${money(b.credit_remaining_cents)}</b><br><small>Credit remaining</small></div><div><b>${money(b.amount_due_cents)}</b><br><small>Amount due</small></div></div>
+    <div class="row">${b.amount_due_cents>0?`<button class="btn sm" id="pay-due">Pay balance (${money(b.amount_due_cents)})</button>`:""}<button class="btn ghost sm" id="pay-prio">Priority EHR &amp; MCP Onboarding ($499)</button></div>
+  </div><div id="paymsg" class="msg" hidden></div>`;
+  const goPay=async(kind)=>{const pm=document.getElementById("paymsg");try{const r=await api("/api/billing/checkout",{method:"POST",body:{kind}});if(r.checkout_url)location.href=r.checkout_url;}catch(x){show(pm,x.message);}};
+  const pd=document.getElementById("pay-due");if(pd)pd.onclick=()=>goPay("invoice_settlement");
+  const pp=document.getElementById("pay-prio");if(pp)pp.onclick=()=>goPay("priority_onboarding");
   const n=s.by_status.reduce((a,r)=>a+r.n,0);
   kpis.innerHTML=[["Claims denied",n],["Dollars at risk",money(s.total_denied_cents)],["Recovered",money(s.recovered_cents)]].map(([l,v])=>`<div class="card kpi"><div class="n">${v}</div><div class="l">${l}</div></div>`).join("");
   const c=await api("/api/claims"+(flt.value?"?status="+flt.value:""));

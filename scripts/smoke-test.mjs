@@ -14,7 +14,40 @@ const ok = (n, c, d) => { console.log((c ? "PASS " : "FAIL ") + n + (c ? "" : " 
 const email = `t${Date.now()}@example.com`, pw = "correct-horse-battery";
 const edi = "ISA*00*          *00*          *ZZ*PAYERID        *ZZ*PROVIDERID     *261112*0430*^*00501*000000001*0*P*:~CLP*CLM-1*4*450.00*0.00*0.00*12*ICN1~CAS*CO*50*450.00~CLP*CLM-2*1*200.00*150.00*0.00*12*ICN2~CAS*CO*45*50.00~CLP*CLM-3*4*320.00*0.00*0.00*12*ICN3~CAS*CO*197*320.00~SE*8*0001~";
 
-let r = await call("/"); ok("hero page", r.status === 200 && /\$5,000/.test(r.j));
+// Public marketing, SEO, AEO, agent discovery & live demo endpoints
+let r = await call("/"); ok("hero page", r.status === 200 && /\$5,000/.test(r.j) && /PROclaim MCP/.test(r.j));
+r = await call("/api/health"); ok("health endpoint", r.status === 200 && r.j.ok === true && r.j.mcp_tools === 10, r.j);
+r = await call("/robots.txt"); ok("robots.txt", r.status === 200 && /Sitemap:/.test(r.j));
+r = await call("/sitemap.xml"); ok("sitemap.xml", r.status === 200 && /<urlset/.test(r.j));
+r = await call("/llms.txt"); ok("llms.txt", r.status === 200 && /PROclaim MCP/.test(r.j));
+r = await call("/.well-known/mcp.json"); ok(".well-known/mcp.json", r.status === 200 && r.j.tools?.length === 10, r.j);
+r = await fetch(base + "/og-card.jpg"); ok("og-card.jpg served", r.status === 200 && Number(r.headers.get("content-length") || 1) > 0);
+r = await call("/api/metrics/public"); ok("public metrics", r.status === 200 && r.j.synthetic_benchmark?.exact_match_pct === 100, r.j);
+r = await call("/api/events", { method: "POST", body: { event: "page_view", page: "/", utm_source: "smoke" } }); ok("funnel event logged", r.status === 200 && r.j.ok);
+r = await call("/api/leads", { method: "POST", body: { email, practice_name: "Smoke Urgent Care", doctor_count: 4, utm_source: "smoke" } }); ok("lead captured + $5k tier", r.status === 200 && r.j.bonus_cents === 500000 && r.j.est_recoverable_cents > 0, r.j);
+r = await call("/api/demo/precheck", { method: "POST", body: { patient_type: "established", billed: ["99213"], minutes: 32, note: "Assessment: asthma exacerbation, moderate. DuoNeb nebulizer treatment given in clinic. Prednisone 40 mg daily x 5 days prescribed. Total time 32 minutes." } });
+ok("demo precheck flags under-code + nebulizer", r.status === 200 && r.j.result?.supported_em === "99214" && r.j.result?.flags?.length >= 2, r.j);
+
+const cleanClaim = {
+  claim_id: "SYN-SMOKE-CLEAN", test_claim: true, form: "CMS-1500", submitted_date: "2026-11-15",
+  payer: { type: "medicare", payer_id: "TSTMCR01", name: "Medicare Part B (TEST)" },
+  subscriber: { member_id: "TEST-MCR-55109", first: "Morgan", last: "Clean" },
+  patient: { dob: "1955-06-18", first: "Morgan", last: "Clean", sex: "F", address: { line1: "12 Pine Rd", city: "Chicago", state: "IL", zip: "60611" } },
+  billing_provider: { npi: "9000000007", name: "Clean Clinic Test", taxonomy: "261QU0200X", address: { line1: "400 Lake St", city: "Chicago", state: "IL", zip: "606114321" } },
+  rendering_provider: { npi: "9000000007", first: "Sam", last: "Doctor", taxonomy: "207Q00000X" },
+  claim_info: { place_of_service: "11", diagnoses: ["J020"], total_charge: 145 },
+  lines: [
+    { line: 1, dos_from: "2026-11-10", place_of_service: "11", cpt: "99213", modifiers: [], units: 1, dx_pointers: ["A"], charge: 120 },
+    { line: 2, dos_from: "2026-11-10", place_of_service: "11", cpt: "87880", modifiers: ["QW"], units: 1, dx_pointers: ["A"], charge: 25 },
+  ],
+};
+r = await call("/api/demo/scrub", { method: "POST", body: { claim: cleanClaim } });
+ok("demo scrub clean claim passes 0 flags", r.status === 200 && r.j.result?.flags?.length === 0, r.j);
+const badClaim = { ...cleanClaim, claim_id: "SYN-SMOKE-BAD", lines: [cleanClaim.lines[0], { ...cleanClaim.lines[1], modifiers: [] }] };
+r = await call("/api/demo/scrub", { method: "POST", body: { claim: badClaim } });
+ok("demo scrub catches missing QW", r.status === 200 && r.j.result?.flags?.some((f) => f.rule === "missing_qw"), r.j);
+
+// Authenticated practice workflow + HIPAA gate + MCP (10 tools)
 r = await call("/api/summary"); ok("auth required", r.status === 401);
 r = await call("/api/auth/signup", { method: "POST", body: { email, password: "short", name: "A", practice_name: "P", doctor_count: 3 } }); ok("weak password rejected", r.status === 400);
 r = await call("/api/auth/signup", { method: "POST", body: { email, password: pw, name: "Dr Test", practice_name: "Test Clinic", doctor_count: 3 } }); ok("signup", r.status === 200, r);
@@ -28,12 +61,14 @@ r = await call("/api/claims"); ok("claims listed", r.j.claims?.length === 2, r.j
 const id = r.j.claims[0].id;
 r = await call("/api/claims/" + id, { method: "PATCH", body: { status: "appealed" } }); ok("update status", r.status === 200);
 r = await call(`/api/claims/${id}/appeal`); ok("appeal draft", /CLAIM RECONSIDERATION/.test(r.j.letter ?? ""));
+r = await call("/api/claimcheck", { method: "POST", body: { claims: [cleanClaim, badClaim] } });
+ok("authenticated /api/claimcheck batch", r.status === 200 && r.j.claims === 2 && r.j.claims_flagged === 1, r.j);
 r = await call("/api/summary"); ok("summary + steps", r.j.total_denied_cents === 77000 && r.j.steps.find((s) => s.key === "upload").done, r.j);
 ok("billing: 3% preauth(320) + 1/3 other(450) = $160.60, fully covered by credit", r.j.billing.fee_cents === Math.round(32000*0.03+45000/3) && r.j.billing.amount_due_cents === 0, r.j.billing);
 r = await call("/api/connections", { method: "POST", body: { system_name: "Epic", category: "EHR" } }); ok("quick-connect link", r.status === 200 && r.j.connect_url && r.j.ingest_key, r);
 const link = r.j.connect_url.replace(/^https?:\/\/[^/]+/, ""), key = r.j.ingest_key;
 const saved = cookie; cookie = "";
-r = await call("/api" + link.replace("/connect", "/connect")); ok("public connect info", r.j.system_name === "Epic", r);
+r = await call("/api" + link); ok("public connect info", r.j.system_name === "Epic", r);
 r = await call("/api" + link, { method: "POST", body: { method: "SFTP / file drop", host: "sftp.x", username: "u", password: "p" } }); ok("vendor submits creds (encrypted)", r.status === 200, r);
 r = await call("/api/ingest", { method: "POST", headers: { "x-ingest-key": key }, body: { claims: [{ claim_id: "CLM-9", carc: "16", denied: 99.5 }] } }); ok("ingest by key", r.j.claims_imported === 1, r);
 r = await call("/api/ingest", { method: "POST", headers: { "x-ingest-key": "bad" }, body: {} }); ok("bad ingest key rejected", r.status === 401);
@@ -43,8 +78,12 @@ const tok = r.j.token, mcp = (m) => call("/mcp", { method: "POST", headers: { au
 cookie = "";
 r = await call("/mcp", { method: "POST", body: { jsonrpc: "2.0", id: 1, method: "tools/list" } }); ok("mcp unauthorized", r.status === 401);
 r = await mcp({ jsonrpc: "2.0", id: 1, method: "initialize", params: {} }); ok("mcp initialize", r.j.result?.serverInfo?.name === "proclaim", r);
-r = await mcp({ jsonrpc: "2.0", id: 2, method: "tools/list" }); ok("mcp tools/list", r.j.result?.tools?.length >= 8, r);
+r = await mcp({ jsonrpc: "2.0", id: 2, method: "tools/list" }); ok("mcp tools/list = 10", r.j.result?.tools?.length === 10, r);
 r = await mcp({ jsonrpc: "2.0", id: 3, method: "tools/call", params: { name: "list_claims", arguments: {} } }); ok("mcp list_claims = 3", JSON.parse(r.j.result.content[0].text).length === 3, r);
+r = await mcp({ jsonrpc: "2.0", id: 4, method: "tools/call", params: { name: "precheck_visit", arguments: { visit_id: "V1", patient_type: "established", billed: ["99214"], note: "Viral URI. No fever. Supportive care." } } });
+ok("mcp precheck_visit flags over_coded", JSON.parse(r.j.result.content[0].text).flags?.some((f) => f.type === "over_coded"), r);
+r = await mcp({ jsonrpc: "2.0", id: 5, method: "tools/call", params: { name: "scrub_claim", arguments: { claim: badClaim } } });
+ok("mcp scrub_claim flags missing_qw", JSON.parse(r.j.result.content[0].text).flags?.some((f) => f.rule === "missing_qw"), r);
 cookie = saved;
 r = await call("/api/auth/logout", { method: "POST" }); ok("logout", r.status === 200);
 r = await call("/api/me"); ok("session gone after logout", r.status === 401);

@@ -11,7 +11,9 @@
     "typecheck": "tsc --noEmit",
     "test": "node scripts/smoke-test.mjs",
     "test:precheck": "node --experimental-strip-types scripts/precheck-samples-2026-11-27.mjs",
-    "test:synthetic": "node --experimental-strip-types --no-warnings synthetic/score-2026-12-11.mjs after-2026-12-11"
+    "test:synthetic": "node --experimental-strip-types --no-warnings synthetic/score-2026-12-11.mjs after-2026-12-11",
+    "verify:live": "node scripts/verify-live.mjs",
+    "release": "npm run typecheck && npm run test:precheck && npm run test:synthetic && npm run db:migrate:remote && npm run deploy && npm run verify:live"
   },
   "dependencies": { "hono": "^4.6.0" },
   "devDependencies": {

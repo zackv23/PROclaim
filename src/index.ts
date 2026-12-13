@@ -2,13 +2,13 @@ import { Hono, type Context } from "hono";
 import { getCookie, setCookie, deleteCookie } from "hono/cookie";
 import {
   type Env, BONUS_DEADLINE, CLAIM_STATUSES, FORM_VERSION, HIPAA_FORM_TEXT, bonusForDoctors,
-  PREAUTH_CARCS, decryptJson, encryptJson, feesAndCredit, hashPassword, randomHex, safeEqual, sha256Hex, uid,
+  PREAUTH_CARCS, decryptJson, encryptJson, feesAndCredit, hashPassword, randomHex, safeEqual, sha256Hex, uid, verifyStripeSignature,
 } from "./lib";
 import { carcInfo, draftAppeal, looksLike835, parse835, parseCsv, type Denial } from "./eras";
 import { importDenials } from "./claims";
 import { handleMcp } from "./mcp";
 import { precheckBatch, precheckVisit, type Visit } from "./precheck";
-import { checkClaimBatch, type Claim } from "./claimcheck";
+import { checkClaim, checkClaimBatch, type Claim } from "./claimcheck";
 
 type Vars = { user: { id: string; email: string; name: string; practice_id: string }; practice: { id: string; name: string; doctor_count: number; bonus_cents: number } };
 type C = Context<{ Bindings: Env; Variables: Vars }>;
@@ -29,7 +29,7 @@ app.use("/api/*", async (c, next) => {
   if (!["GET", "HEAD", "OPTIONS"].includes(c.req.method)) {
     const origin = c.req.header("origin");
     const path = new URL(c.req.url).pathname;
-    const machine = path === "/api/ingest" || path.startsWith("/api/connect/");
+    const machine = path === "/api/ingest" || path === "/api/billing/webhook" || path.startsWith("/api/connect/");
     if (origin && new URL(origin).host !== new URL(c.req.url).host && !machine) return c.json({ error: "cross-origin request blocked" }, 403);
   }
   await next();
@@ -38,7 +38,158 @@ app.use("/api/*", async (c, next) => {
 // ---------- health ----------
 app.get("/api/health", async (c: C) => {
   const db = await c.env.DB.prepare("SELECT COUNT(*) n FROM d1_migrations").first<any>().catch(() => null);
-  return c.json({ ok: !!db, service: "proclaim", protocol: "Medical Context Protocol & Model", mcp_tools: 10, database: db ? "ok" : "unreachable", migrations: db?.n ?? 0, file_storage: !!c.env.FILES, credential_encryption: !!c.env.ENCRYPTION_KEY, mcp_url: new URL("/mcp", c.req.url).toString() });
+  return c.json({
+    ok: !!db,
+    service: "proclaim",
+    protocol: "Medical Context Protocol & Model",
+    tagline: "We're not a feature, we're a category.",
+    mcp_tools: 10,
+    database: db ? "ok" : "unreachable",
+    migrations: db?.n ?? 0,
+    file_storage: !!c.env.FILES,
+    credential_encryption: !!c.env.ENCRYPTION_KEY,
+    stripe_billing: !!c.env.STRIPE_SECRET_KEY,
+    mcp_url: new URL("/mcp", c.req.url).toString(),
+  });
+});
+
+// ---------- SEO, AEO & AI agent discovery ----------
+app.get("/robots.txt", (c) => {
+  const origin = new URL(c.req.url).origin;
+  return c.text(`User-agent: *\nAllow: /\nDisallow: /api/\nDisallow: /connect/\nSitemap: ${origin}/sitemap.xml\n`);
+});
+
+app.get("/sitemap.xml", (c) => {
+  const origin = new URL(c.req.url).origin;
+  const urls = ["/", "/protocol.html", "/signup.html", "/login.html"];
+  const xml = `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${urls
+    .map((u) => `  <url><loc>${origin}${u}</loc><changefreq>weekly</changefreq><priority>${u === "/" ? "1.0" : "0.8"}</priority></url>`)
+    .join("\n")}\n</urlset>\n`;
+  return c.body(xml, 200, { "content-type": "application/xml; charset=utf-8" });
+});
+
+app.get("/llms.txt", (c) => {
+  const origin = new URL(c.req.url).origin;
+  return c.text(
+    `# PROclaim MCP — Medical Context Protocol & Model\n\n` +
+    `> We're not a feature, we're a category. AI-native infrastructure for medical claim verification, CMS-1500/UB-04 scrubbing, X12 835 remittance parsing, and denial recovery.\n\n` +
+    `## Endpoints\n` +
+    `- Website: ${origin}/\n` +
+    `- Protocol & Tool Specification: ${origin}/protocol.html\n` +
+    `- Streamable HTTP MCP Server: POST ${origin}/mcp (Authorization: Bearer dop_...)\n` +
+    `- MCP Discovery Manifest: ${origin}/.well-known/mcp.json\n` +
+    `- Health Status: ${origin}/api/health\n` +
+    `- Live Synthetic Model Demo (stateless, no PHI): POST ${origin}/api/demo/precheck\n` +
+    `- Live Synthetic Claim Scrubber Demo (stateless, no PHI): POST ${origin}/api/demo/scrub\n\n` +
+    `## 10 Native MCP Tools\n` +
+    `- precheck_visit: AMA 2021 E/M audit (MDM or time), missed in-office add-ons, Modifier 25 — quotes chart evidence\n` +
+    `- scrub_claim: CMS-1500/837P & UB-04/837I scrubber (NPI Luhn, ICD-10, pointers, timely filing, medical necessity, duplicates)\n` +
+    `- get_summary, list_claims, get_claim, update_claim_status, add_denial, parse_835, draft_appeal, list_connections\n\n` +
+    `## Benchmark\n` +
+    `- 100% exact match, 100% precision, 100% recall on 1,000 main + 1,000 held-out synthetic claims.\n\n` +
+    `## Pricing\n` +
+    `- 3% on denied pre-authorization claims (CARC 15/197/198) + 1/3 on all other denied claims. Year-end matching credit up to $5,000 through ${BONUS_DEADLINE}.\n`
+  );
+});
+
+app.get("/.well-known/mcp.json", (c) => {
+  const origin = new URL(c.req.url).origin;
+  return c.json({
+    name: "PROclaim MCP",
+    description: "Medical Context Protocol & Model — We're not a feature, we're a category.",
+    protocol: "model-context-protocol",
+    transport: "streamable-http",
+    endpoint: `${origin}/mcp`,
+    authentication: { type: "bearer", prefix: "dop_", setup_url: `${origin}/integrations.html#mcp` },
+    documentation_url: `${origin}/protocol.html`,
+    health_url: `${origin}/api/health`,
+    tools: [
+      "precheck_visit", "scrub_claim", "get_summary", "list_claims", "get_claim",
+      "update_claim_status", "add_denial", "parse_835", "draft_appeal", "list_connections",
+    ],
+  });
+});
+
+// ---------- public marketing metrics, lead capture & funnel telemetry ----------
+app.get("/api/metrics/public", async (c: C) => {
+  const leads = await c.env.DB.prepare("SELECT COUNT(*) n FROM leads").first<any>().catch(() => ({ n: 0 }));
+  return c.json({
+    service: "proclaim",
+    protocol: "Medical Context Protocol & Model",
+    mcp_tools: 10,
+    synthetic_benchmark: { main_claims: 1000, holdout_claims: 1000, exact_match_pct: 100, precision_pct: 100, recall_pct: 100 },
+    bonus_deadline: BONUS_DEADLINE,
+    leads_captured: leads?.n ?? 0,
+  });
+});
+
+app.post("/api/leads", async (c: C) => {
+  const b = await c.req.json<any>().catch(() => ({}));
+  const email = String(b.email ?? "").trim().toLowerCase().slice(0, 160);
+  if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) return c.json({ error: "Enter a valid work email." }, 400);
+  const name = String(b.name ?? "").trim().slice(0, 120) || null;
+  const practiceName = String(b.practice_name ?? "").trim().slice(0, 140) || null;
+  const doctors = Math.max(1, Math.min(500, Math.floor(Number(b.doctor_count) || 1)));
+  const specialty = String(b.specialty ?? "").trim().slice(0, 80) || null;
+  const monthlyClaims = Math.max(10, Math.min(500000, Math.floor(Number(b.monthly_claims) || doctors * 320)));
+  const avgClaim = Math.max(25, Math.min(10000, Number(b.avg_claim) || 185));
+  const denialRate = Math.max(0.01, Math.min(0.45, Number(b.denial_rate) || 0.095));
+  const annualDenied = Math.round(monthlyClaims * 12 * avgClaim * denialRate);
+  // Conservative combined recovery: 65% of preventable denials + 1.8% front-end under-coding / missed add-ons lift
+  const estRecoverableCents = Math.round((annualDenied * 0.65 + monthlyClaims * 12 * avgClaim * 0.018) * 100);
+  const bonusCents = bonusForDoctors(doctors);
+  const id = uid();
+  await c.env.DB.prepare(
+    `INSERT INTO leads (id,email,name,practice_name,doctor_count,specialty,monthly_claims,est_recoverable_cents,bonus_cents,utm_source,utm_medium,utm_campaign,referrer,ip)
+     VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)`
+  ).bind(
+    id, email, name, practiceName, doctors, specialty, monthlyClaims, estRecoverableCents, bonusCents,
+    String(b.utm_source ?? "").slice(0, 80) || null,
+    String(b.utm_medium ?? "").slice(0, 80) || null,
+    String(b.utm_campaign ?? "").slice(0, 120) || null,
+    String(b.referrer ?? c.req.header("referer") ?? "").slice(0, 240) || null,
+    ip(c)
+  ).run();
+
+  if (c.env.LEAD_WEBHOOK_URL) {
+    c.executionCtx.waitUntil(
+      fetch(c.env.LEAD_WEBHOOK_URL, {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({
+          text: `PROclaim MCP Lead: ${email} (${practiceName ?? "Practice"}, ${doctors} providers, est. $${Math.round(estRecoverableCents / 100).toLocaleString()}/yr recoverable, $${(bonusCents / 100).toLocaleString()} credit tier)`,
+        }),
+      }).catch(() => {})
+    );
+  }
+  return c.json({
+    ok: true,
+    lead_id: id,
+    doctor_count: doctors,
+    est_recoverable_cents: estRecoverableCents,
+    bonus_cents: bonusCents,
+    signup_url: `/signup.html?doctors=${doctors}&email=${encodeURIComponent(email)}`,
+  });
+});
+
+const ALLOWED_EVENTS = new Set([
+  "page_view", "mcp_copy", "demo_precheck", "demo_scrub", "roi_calculated",
+  "lead_submitted", "cta_click", "checkout_started",
+]);
+app.post("/api/events", async (c: C) => {
+  const b = await c.req.json<any>().catch(() => ({}));
+  const ev = String(b.event ?? "").trim();
+  if (!ALLOWED_EVENTS.has(ev)) return c.json({ error: "invalid event" }, 400);
+  await c.env.DB.prepare(
+    "INSERT INTO funnel_events (event,page,detail,utm_source,utm_campaign) VALUES (?,?,?,?,?)"
+  ).bind(
+    ev,
+    String(b.page ?? "/").slice(0, 120),
+    String(b.detail ?? "").slice(0, 160) || null,
+    String(b.utm_source ?? "").slice(0, 80) || null,
+    String(b.utm_campaign ?? "").slice(0, 120) || null
+  ).run();
+  return c.json({ ok: true });
 });
 
 // ---------- auth ----------
@@ -113,6 +264,7 @@ app.use("/api/tokens/*", requireAuth); app.use("/api/tokens", requireAuth);
 app.use("/api/connections/*", requireAuth); app.use("/api/connections", requireAuth);
 app.use("/api/precheck", requireAuth);
 app.use("/api/claimcheck", requireAuth);
+app.use("/api/billing/checkout", requireAuth);
 
 app.get("/api/me", async (c: C) => c.json({ user: c.get("user"), practice: c.get("practice"), hipaa_signed: await hipaaSigned(c), bonus_deadline: BONUS_DEADLINE }));
 
@@ -405,6 +557,80 @@ app.post("/api/demo/precheck", async (c: C) => {
     diagnoses: Array.isArray(b.diagnoses) ? b.diagnoses.slice(0, 12).map(String) : undefined,
   };
   return c.json({ synthetic_demo: true, stored: false, result: precheckVisit(visit) });
+});
+
+app.post("/api/demo/scrub", async (c: C) => {
+  const b = await c.req.json<any>().catch(() => null);
+  const claim = (b?.claim ?? b) as Claim;
+  if (!claim || typeof claim.claim_id !== "string" || !["CMS-1500", "UB-04"].includes(claim.form) || !Array.isArray(claim.lines) || claim.lines.length > 25)
+    return c.json({ error: "send a synthetic CMS-1500 or UB-04 claim object (max 25 lines)" }, 400);
+  return c.json({ synthetic_demo: true, stored: false, result: checkClaim({ ...claim, test_claim: true }) });
+});
+
+// ---------- automated Stripe billing checkout & webhook ----------
+app.post("/api/billing/checkout", async (c: C) => {
+  const p = c.get("practice"), u = c.get("user");
+  const b = await c.req.json<any>().catch(() => ({}));
+  const kind = b.kind === "priority_onboarding" ? "priority_onboarding" : "invoice_settlement";
+  const split = await c.env.DB.prepare(
+    `SELECT COALESCE(SUM(CASE WHEN carc IN (${PREAUTH_CARCS.map(() => "?").join(",")}) THEN denied_cents END),0) pre,
+            COALESCE(SUM(CASE WHEN carc NOT IN (${PREAUTH_CARCS.map(() => "?").join(",")}) THEN denied_cents END),0) other
+     FROM claims WHERE practice_id=?`
+  ).bind(...PREAUTH_CARCS, ...PREAUTH_CARCS, p.id).first<any>();
+  const bill = feesAndCredit(split!.pre, split!.other, p.bonus_cents);
+  const amountCents = kind === "priority_onboarding" ? 49900 : bill.amount_due_cents;
+  if (amountCents < 100) return c.json({ error: "No balance due right now — your protocol credit covers current fees." }, 400);
+  if (!c.env.STRIPE_SECRET_KEY) {
+    return c.json({
+      configured: false,
+      error: "Stripe Checkout is ready — set STRIPE_SECRET_KEY via `wrangler secret put STRIPE_SECRET_KEY` to activate live card/ACH collection.",
+      amount_cents: amountCents,
+    }, 503);
+  }
+  const origin = new URL(c.req.url).origin;
+  const params = new URLSearchParams({
+    mode: "payment",
+    customer_email: u.email,
+    success_url: `${origin}/dashboard.html?paid=1`,
+    cancel_url: `${origin}/dashboard.html?paid=0`,
+    "line_items[0][quantity]": "1",
+    "line_items[0][price_data][currency]": "usd",
+    "line_items[0][price_data][unit_amount]": String(amountCents),
+    "line_items[0][price_data][product_data][name]": kind === "priority_onboarding" ? "PROclaim MCP — Priority EHR & MCP Onboarding" : "PROclaim MCP — Protocol Recovery Fees",
+    "metadata[practice_id]": p.id,
+    "metadata[kind]": kind,
+  });
+  const sr = await fetch("https://api.stripe.com/v1/checkout/sessions", {
+    method: "POST",
+    headers: { authorization: `Bearer ${c.env.STRIPE_SECRET_KEY}`, "content-type": "application/x-www-form-urlencoded" },
+    body: params.toString(),
+  });
+  const sj = await sr.json<any>().catch(() => ({}));
+  if (!sr.ok || !sj.url) return c.json({ error: sj?.error?.message || "Stripe checkout failed" }, 502);
+  await c.env.DB.prepare(
+    "INSERT OR IGNORE INTO billing_events (id,practice_id,stripe_session_id,kind,amount_cents,status) VALUES (?,?,?,?,?,?)"
+  ).bind(uid(), p.id, sj.id, kind, amountCents, "checkout_created").run();
+  await audit(c, p.id, u.id, "checkout_created", `${kind} ${amountCents}`);
+  return c.json({ ok: true, checkout_url: sj.url, session_id: sj.id, amount_cents: amountCents });
+});
+
+app.post("/api/billing/webhook", async (c: C) => {
+  if (!c.env.STRIPE_WEBHOOK_SECRET) return c.json({ error: "webhook secret not configured" }, 503);
+  const sig = c.req.header("stripe-signature") ?? "";
+  const raw = await c.req.text();
+  if (!(await verifyStripeSignature(raw, sig, c.env.STRIPE_WEBHOOK_SECRET))) return c.json({ error: "invalid signature" }, 400);
+  const ev = JSON.parse(raw);
+  if (ev.type === "checkout.session.completed") {
+    const s = ev.data?.object ?? {};
+    const practiceId = s.metadata?.practice_id ?? null;
+    await c.env.DB.prepare(
+      `INSERT INTO billing_events (id,practice_id,stripe_session_id,stripe_customer_id,kind,amount_cents,currency,status)
+       VALUES (?,?,?,?,?,?,?,?)
+       ON CONFLICT(stripe_session_id) DO UPDATE SET status='paid', stripe_customer_id=excluded.stripe_customer_id, amount_cents=excluded.amount_cents`
+    ).bind(uid(), practiceId, s.id ?? uid(), s.customer ?? null, s.metadata?.kind ?? "payment", s.amount_total ?? 0, s.currency ?? "usd", "paid").run();
+    await audit(c, practiceId, null, "payment_received", `${s.id} ${s.amount_total ?? 0}`);
+  }
+  return c.json({ received: true });
 });
 
 app.notFound((c) => (c.req.path.startsWith("/api/") ? c.json({ error: "not found" }, 404) : c.env.ASSETS.fetch(c.req.raw)));

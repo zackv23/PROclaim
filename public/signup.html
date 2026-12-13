@@ -16,6 +16,9 @@
 nav(null,"");
 const f=document.getElementById("f"),amt=document.getElementById("amt");
 const bonus=n=>n>=3?"$5,000":n==2?"$2,500":"$1,000";
+const qs=new URLSearchParams(location.search);
+if(qs.get("doctors")){const d=Math.max(1,Math.min(1000,Math.floor(Number(qs.get("doctors"))||1)));f.doctor_count.value=d;amt.textContent=bonus(d);}
+if(qs.get("email")){f.email.value=qs.get("email");}
 f.doctor_count.oninput=()=>amt.textContent=bonus(+f.doctor_count.value);
 f.onsubmit=async e=>{e.preventDefault();const d=Object.fromEntries(new FormData(f));
  try{await api("/api/auth/signup",{method:"POST",body:d});location.href="/hipaa.html"}catch(x){show(document.getElementById("m"),x.message)}};

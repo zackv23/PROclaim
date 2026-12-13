@@ -3,6 +3,9 @@ export interface Env {
   FILES?: R2Bucket;
   ASSETS: Fetcher;
   ENCRYPTION_KEY?: string;
+  STRIPE_SECRET_KEY?: string;
+  STRIPE_WEBHOOK_SECRET?: string;
+  LEAD_WEBHOOK_URL?: string;
 }
 
 export const BONUS_DEADLINE = "2026-12-31";
@@ -92,6 +95,16 @@ By signing, the signer confirms they are authorized to bind the Covered Entity t
 export const PREAUTH_CARCS = ["15", "197", "198"];
 export const PREAUTH_RATE = 0.03;      // 3% of denied pre-auth claims
 export const OTHER_RATE = 1 / 3;       // 1/3 of all other denied claims
+
+export async function verifyStripeSignature(payload: string, sigHeader: string, secret: string): Promise<boolean> {
+  const parts = Object.fromEntries(sigHeader.split(",").map((kv) => kv.split("=").map((x) => x.trim())));
+  const t = parts.t, v1 = parts.v1;
+  if (!t || !v1) return false;
+  if (Math.abs(Date.now() / 1000 - Number(t)) > 300) return false;
+  const key = await crypto.subtle.importKey("raw", enc.encode(secret), { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
+  const mac = await crypto.subtle.sign("HMAC", key, enc.encode(`${t}.${payload}`));
+  return safeEqual(hex(mac), v1);
+}
 
 /** Fees and the dollar-for-dollar billing-credit match (credit = fees, capped at the sign-up bonus). */
 export function feesAndCredit(preauthCents: number, otherCents: number, bonusCap: number) {
