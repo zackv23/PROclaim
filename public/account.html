@@ -9,7 +9,7 @@
 <form class="stack" id="df"><label id="pwrow">Password<input type="password" name="password" autocomplete="current-password" required></label>
 <label>Type DELETE to confirm<input name="confirm" autocomplete="off" required></label><div class="msg err" id="m" hidden role="alert"></div><button class="btn danger">Permanently delete my account</button></form></div>
 </main><script src="/app.js"></script><script>
-(async()=>{const u=await me();nav(u.user,"/account.html");nm.textContent=u.user.name;em.textContent=u.user.email;pr.textContent=u.practice.name;
+(async()=>{const u=await me();if(!u)return;nav(u.user,"/account.html");nm.textContent=u.user.name;em.textContent=u.user.email;pr.textContent=u.practice.name;
 if(u.user.auth_provider==="google"){pwrow.hidden=true;df.password.required=false;}
 lo.onclick=async()=>{await api("/api/auth/logout",{method:"POST"});location.href="/"};
 df.onsubmit=async e=>{e.preventDefault();if(!confirm("Delete your account and ALL data permanently?"))return;

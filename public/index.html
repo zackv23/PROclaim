@@ -131,7 +131,7 @@
 }
 
 *, *::before, *::after { box-sizing: border-box; }
-html { scroll-behavior: smooth; }
+html { scroll-behavior: smooth; overflow-x: clip; }
 body {
   margin: 0;
   font-family: var(--ff-sans);
@@ -140,6 +140,7 @@ body {
   background: var(--bg);
   color: var(--ink);
   -webkit-font-smoothing: antialiased;
+  overflow-x: clip;
 }
 h1, h2, h3, h4 { margin: 0 0 .45em; line-height: 1.12; text-wrap: balance; }
 p { margin: 0 0 1em; }
@@ -241,7 +242,16 @@ nav a:hover { background: var(--surface); color: var(--ink); }
 .btn-amber:hover { filter: brightness(1.06); }
 .btn-outline { background: transparent; color: var(--ink); border: 1.5px solid var(--line); }
 .btn-outline:hover { background: var(--surface); border-color: var(--muted); }
-.btn-lg { font-size: 1rem; padding: 13px 26px; border-radius: 13px; }
+.btn-lg { font-size: .95rem; padding: 12px 20px; border-radius: 12px; }
+@media (max-width: 720px) {
+  .site-header .wrap { gap: 10px; padding-block: 8px; }
+  nav { order: 3; width: 100%; overflow-x: auto; flex-wrap: nowrap; padding-bottom: 2px; -webkit-overflow-scrolling: touch; }
+  nav a { white-space: nowrap; font-size: .85rem; padding: 5px 9px; }
+  .hdr-btns { margin-left: auto; }
+  .hdr-btns .btn { padding: 8px 13px; font-size: .84rem; }
+  .hero { padding: 40px 0 52px; }
+  .eyebrow { white-space: normal; line-height: 1.35; font-size: .68rem; }
+}
 .btn-sm { font-size: .82rem; padding: 7px 13px; border-radius: 8px; }
 
 /* ── Hero ── */
@@ -254,10 +264,11 @@ nav a:hover { background: var(--surface); color: var(--ink); }
 }
 .hero-inner {
   display: grid;
-  grid-template-columns: 1.04fr .96fr;
-  gap: 44px;
+  grid-template-columns: 1.02fr .98fr;
+  gap: 40px;
   align-items: center;
 }
+.hero-inner > *, .roi-grid > *, .dual-grid > *, .demo-shell > * { min-width: 0; }
 @media (max-width: 920px) { .hero-inner { grid-template-columns: 1fr; } }
 .eyebrow {
   display: inline-flex; align-items: center; gap: 9px;
@@ -321,8 +332,8 @@ nav a:hover { background: var(--surface); color: var(--ink); }
   border-bottom: 2px solid transparent; white-space: nowrap;
 }
 .ctab.active { color: #2dd4db; border-bottom-color: #2dd4db; }
-.console-body { padding: 18px; font-family: var(--ff-mono); font-size: .79rem; line-height: 1.55; }
-.console-pre { margin: 0; white-space: pre-wrap; word-break: break-word; color: #cbd5e1; max-height: 300px; overflow-y: auto; }
+.console-body { padding: 16px 18px; font-family: var(--ff-mono); font-size: .78rem; line-height: 1.5; }
+.console-pre { margin: 0; white-space: pre-wrap; word-break: break-word; color: #cbd5e1; max-height: 440px; overflow-y: auto; }
 .k { color: #38bdf8; } .s { color: #86efac; } .n { color: #fbbf24; } .c { color: #64748b; }
 .console-foot {
   display: flex; align-items: center; justify-content: space-between; gap: 10px;
@@ -358,7 +369,7 @@ nav a:hover { background: var(--surface); color: var(--ink); }
 .stats-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 16px; }
 @media (max-width: 820px) { .stats-grid { grid-template-columns: repeat(2, 1fr); } }
 .stat { background: var(--obs-card); border: 1px solid var(--obs-line); border-radius: 14px; padding: 22px 20px; }
-.stat .v { font-family: var(--ff-serif); font-size: 2.15rem; color: #2dd4db; line-height: 1.05; margin-bottom: 6px; }
+.stat .v { font-family: var(--ff-serif); font-size: clamp(1.65rem, 2.4vw, 2.05rem); color: #2dd4db; line-height: 1.1; margin-bottom: 8px; white-space: nowrap; }
 .stat .l { font-size: .86rem; color: #94a3b8; line-height: 1.45; }
 
 /* ── Shared Section Styling ── */
@@ -560,7 +571,7 @@ footer .flinks a:hover { color: var(--teal); }
 
 <header class="site-header">
   <div class="wrap">
-    <a class="logo" href="/"><em>PRO</em>claim <span class="mcp-badge">MCP</span></a>
+    <a class="logo" href="/"><span><em>PRO</em>claim</span><span class="mcp-badge">MCP</span></a>
     <nav aria-label="Main">
       <a href="/protocol.html">Protocol</a>
       <a href="#roi">ROI Calculator</a>
@@ -636,8 +647,8 @@ footer .flinks a:hover { color: var(--teal); }
         <div class="l">Native MCP endpoints from note-vs-code precheck and claim scrubbing to X12 835 parsing and appeal drafting.</div>
       </div>
       <div class="stat">
-        <div class="v">Zero Black Box</div>
-        <div class="l">Every E/M, add-on, Modifier 25, and NCCI/MUE flag quotes the exact chart sentence or claim field it relies on.</div>
+        <div class="v">0 Hallucinations</div>
+        <div class="l">Deterministic clinical-billing model — every E/M, add-on, Modifier 25 &amp; NCCI flag quotes the exact chart sentence.</div>
       </div>
       <div class="stat">
         <div class="v">3% / ⅓</div>
@@ -720,6 +731,12 @@ footer .flinks a:hover { color: var(--teal); }
           </div>
         </div>
         <p class="demo-note" style="margin-top:20px">Modeled on 65% preventable denial recovery plus a conservative 1.8% front-end lift from documented but unbilled add-ons and under-coded E/M visits (synthetic benchmark verified at 100% precision/recall).</p>
+        <div style="margin-top:20px;padding-top:18px;border-top:1px solid var(--line);display:grid;gap:8px;font-size:.88rem;color:var(--sub)">
+          <strong style="color:var(--ink);font-size:.9rem">What your Practice Protocol Blueprint includes:</strong>
+          <div>→ Exact 835 denial breakdown by CARC (3% pre-auth vs. ⅓ other)</div>
+          <div>→ Front-end E/M under-coding &amp; missed add-on estimate for your specialty</div>
+          <div>→ 5-minute MCP token + EZ Quick Connect rollout checklist ($0 upfront)</div>
+        </div>
       </div>
 
       <div class="roi-result">
@@ -751,9 +768,9 @@ footer .flinks a:hover { color: var(--teal); }
             </select>
           </div>
           <div id="lead-msg" class="lead-msg" hidden></div>
-          <div style="display:flex;gap:10px;flex-wrap:wrap">
-            <button class="btn btn-amber" type="submit" style="flex:1">Lock In Credit &amp; Send Blueprint →</button>
-            <a class="btn btn-teal" id="roi-direct" href="/signup.html?doctors=3">Create Account Now</a>
+          <div style="display:grid;grid-template-columns:1fr auto;gap:10px">
+            <button class="btn btn-amber" type="submit">Lock In Credit &amp; Blueprint →</button>
+            <a class="btn btn-teal" id="roi-direct" href="/signup.html?doctors=3">Sign Up</a>
           </div>
         </form>
       </div>
@@ -1091,24 +1108,20 @@ const TABS = {
   precheck: `<span class="c">// JSON-RPC 2.0 → POST /mcp  (tool: precheck_visit)</span>
 {
   <span class="k">"method"</span>: <span class="s">"tools/call"</span>,
-  <span class="k">"params"</span>: {
-    <span class="k">"name"</span>: <span class="s">"precheck_visit"</span>,
-    <span class="k">"arguments"</span>: {
-      <span class="k">"visit_id"</span>: <span class="s">"ENC-4012"</span>,
-      <span class="k">"patient_type"</span>: <span class="s">"established"</span>,
-      <span class="k">"billed"</span>: [<span class="s">"99213"</span>],
-      <span class="k">"minutes"</span>: <span class="n">32</span>
-    }
-  }
+  <span class="k">"params"</span>: { <span class="k">"name"</span>: <span class="s">"precheck_visit"</span>, <span class="k">"arguments"</span>: {
+    <span class="k">"visit_id"</span>: <span class="s">"ENC-4012"</span>, <span class="k">"billed"</span>: [<span class="s">"99213"</span>], <span class="k">"minutes"</span>: <span class="n">32</span>
+  }}
 }
 
 <span class="c">// PROclaim Model response (evidence-quoted)</span>
 {
   <span class="k">"supported_em"</span>: <span class="s">"99214"</span>,
-  <span class="k">"mdm"</span>: { <span class="k">"problems"</span>: <span class="s">"moderate"</span>, <span class="k">"risk"</span>: <span class="s">"moderate"</span>, <span class="k">"level"</span>: <span class="s">"moderate"</span> },
+  <span class="k">"mdm"</span>: { <span class="k">"problems"</span>: <span class="s">"moderate"</span>, <span class="k">"risk"</span>: <span class="s">"moderate"</span> },
   <span class="k">"flags"</span>: [
-    { <span class="k">"type"</span>: <span class="s">"under_coded"</span>, <span class="k">"code"</span>: <span class="s">"99214"</span>, <span class="k">"evidence"</span>: [<span class="s">"asthma exacerbation"</span>, <span class="s">"Prednisone 40 mg"</span>] },
-    { <span class="k">"type"</span>: <span class="s">"missed_addon"</span>, <span class="k">"code"</span>: <span class="s">"94640"</span>, <span class="k">"evidence"</span>: [<span class="s">"DuoNeb nebulizer treatment given in clinic"</span>] }
+    { <span class="k">"type"</span>: <span class="s">"under_coded"</span>, <span class="k">"code"</span>: <span class="s">"99214"</span>,
+      <span class="k">"evidence"</span>: [<span class="s">"asthma exacerbation"</span>, <span class="s">"Prednisone 40 mg"</span>] },
+    { <span class="k">"type"</span>: <span class="s">"missed_addon"</span>, <span class="k">"code"</span>: <span class="s">"94640"</span>,
+      <span class="k">"evidence"</span>: [<span class="s">"DuoNeb nebulizer given in clinic"</span>] }
   ]
 }`,
   scrub: `<span class="c">// JSON-RPC 2.0 → POST /mcp  (tool: scrub_claim)</span>

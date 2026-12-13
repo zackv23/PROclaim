@@ -1,0 +1,22 @@
+{
+  "member_id": "proclaim_team_06_product_cro_m3",
+  "team_id": "proclaim_team_06_product_cro",
+  "venture_key": "proclaim",
+  "venture": "PROclaim MCP",
+  "team_number": 6,
+  "category": "Product & Conversion Rate Optimization",
+  "member_index": 3,
+  "member_role": "Experiment Designer",
+  "pid": 39997,
+  "status": "WORKING_24X7",
+  "cycle": 7,
+  "current_task": "Design instant 'Dollar Leakage Found' ROI banner inside /api/demo/precheck sandbox output",
+  "signals": {
+    "repo_exists": true,
+    "category_slug": "06_product_cro",
+    "ui_surfaces_audited": 16,
+    "primary_cta_focus": "Zero-PHI /api/demo/precheck -> /mcp Pro"
+  },
+  "last_line": "[18:26:34Z] C#007 T03 OK | Design instant 'Dollar Leakage Found' ROI banner inside /api/dem",
+  "last_heartbeat_at": "2026-12-13T18:26:34+00:00"
+}

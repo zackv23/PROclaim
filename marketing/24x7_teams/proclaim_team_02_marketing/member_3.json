@@ -1,0 +1,22 @@
+{
+  "member_id": "proclaim_team_02_marketing_m3",
+  "team_id": "proclaim_team_02_marketing",
+  "venture_key": "proclaim",
+  "venture": "PROclaim MCP",
+  "team_number": 2,
+  "category": "Growth & Demand Marketing",
+  "member_index": 3,
+  "member_role": "Funnel Attribution Agent",
+  "pid": 39836,
+  "status": "WORKING_24X7",
+  "cycle": 7,
+  "current_task": "Draft AI Medical Scribe & EHR CTO technical launch posts featuring 10-tool MCP protocol",
+  "signals": {
+    "repo_exists": true,
+    "category_slug": "02_marketing",
+    "existing_marketing_files": 8,
+    "subscription_target": "PROclaim Practice $499/mo \u00b7 RCM $1,999/mo \u00b7 OEM $4,500+/mo"
+  },
+  "last_line": "[18:26:31Z] C#007 T03 OK | Draft AI Medical Scribe & EHR CTO technical launch posts featuri",
+  "last_heartbeat_at": "2026-12-13T18:26:31+00:00"
+}

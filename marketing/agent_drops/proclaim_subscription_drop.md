@@ -1,12 +1,12 @@
-# PROclaim MCP 24/7 B2B Subscription Growth Drop (2026-12-13T18:18:42+00:00)
+# PROclaim MCP 24/7 B2B Subscription Growth Drop (2026-12-13T18:24:45+00:00)
 
 > **Compliance Guardrail:** Strictly synthetic-only examples (SSN area `666`, `TEST` IDs, `9`-prefix NPIs). Zero PHI.
 
-- **Active Campaign:** `AI Medical Scribe & EHR CTOs — 10-Tool MCP Protocol Integration`
-- **Target Persona:** CTOs & VP Engineering at AI Medical Scribes, EHRs & Telehealth Platforms
-- **Channel Mix:** Developer Outreach + GitHub/MCP Directory + Technical Email
+- **Active Campaign:** `Independent Physician Groups — Missed Modifier 25 & Add-On Revenue Recovery`
+- **Target Persona:** Chief Medical Officers & Managing Partners (10–150 provider groups)
+- **Channel Mix:** Direct Email + Live Synthetic Sandbox Demo
 - **Live Endpoint / Sandbox:** `https://proclaim.zvalos.workers.dev` (`POST /mcp` · `POST /api/demo/precheck`)
-- **Projected Monthly MRR Pipeline Target:** `+$18,000.00/mo`
+- **Projected Monthly MRR Pipeline Target:** `+$11,200.00/mo`
 - **Repo Sync Context:** # PROclaim MCP — Marketing Engine CI/CD Status (2026-12-13) | - **Live Worker:** `https://proclaim.zvalos.workers.dev` | - **Autonomous Outbound Cron:** `0 14 * * 1-5` (Mon–Fri 14:00 UTC / 9:00 AM ET via Cloudflare Cron Triggers + Resend)
 
 ## Ready-to-Send Subscription Outbound Touch

@@ -15,7 +15,7 @@
 </main>
 <script src="/app.js"></script><script>
 const ST=["new","in_review","appealed","resubmitted","paid","written_off"];
-(async()=>{const u=await me();nav(u.user,"/dashboard.html");
+(async()=>{const u=await me();if(!u)return;nav(u.user,"/dashboard.html");
  h.textContent=u.practice.name+" — onboarding & claims";
  flt.innerHTML+=ST.map(s=>`<option>${s}</option>`).join("");
  async function load(){const s=await api("/api/summary");

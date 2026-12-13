@@ -254,7 +254,7 @@ a{color:var(--teal)}h1,h2,h3{font-family:var(--ff-serif);font-weight:400;line-he
 header.hdr{position:sticky;top:0;z-index:20;background:color-mix(in srgb,var(--bg) 92%,transparent);backdrop-filter:blur(12px);border-bottom:1px solid var(--line)}
 header.hdr .wrap{display:flex;align-items:center;gap:16px;min-height:64px;flex-wrap:wrap;padding-block:8px}
 .logo{font-weight:800;font-size:1.18rem;color:var(--ink);text-decoration:none;display:inline-flex;align-items:center;gap:7px}.logo em{font-style:normal;color:var(--teal)}
-.pill{font:600 .7rem var(--ff-mono);text-transform:uppercase;letter-spacing:.07em;padding:3px 8px;border-radius:6px;background:var(--teal-lt);color:var(--teal)}
+.pill{font:600 .7rem var(--ff-mono);text-transform:uppercase;letter-spacing:.07em;padding:3px 8px;border-radius:6px;background:var(--teal-lt);color:var(--teal);white-space:nowrap;flex-shrink:0}
 nav{display:flex;gap:4px;flex:1;flex-wrap:wrap}nav a{color:var(--muted);text-decoration:none;font-weight:500;font-size:.9rem;padding:6px 10px;border-radius:8px}nav a:hover{background:var(--surface);color:var(--ink)}
 .btn{display:inline-flex;align-items:center;gap:8px;font:600 .92rem var(--ff-sans);padding:10px 18px;border-radius:11px;border:0;cursor:pointer;text-decoration:none;white-space:nowrap}
 .btn-teal{background:var(--teal);color:#fff}.btn-amber{background:var(--amber);color:#1a1100}.btn-outline{background:transparent;color:var(--ink);border:1.5px solid var(--line)}
@@ -305,7 +305,7 @@ ${jsonLd ? `<script type="application/ld+json">${JSON.stringify(jsonLd)}</script
 </head>
 <body>
 <header class="hdr"><div class="wrap">
-  <a class="logo" href="/"><em>PRO</em>claim <span class="pill">MCP</span></a>
+  <a class="logo" href="/"><span><em>PRO</em>claim</span><span class="pill">MCP</span></a>
   <nav>
     <a href="/denials">CARC Guides</a>
     <a href="/tools/835-decoder">835 Decoder</a>

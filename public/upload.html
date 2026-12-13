@@ -13,7 +13,7 @@
 <label>Payer ICN (optional)<input name="payer_icn"></label><div class="msg" id="m1" hidden role="status"></div><button class="btn">Add denial</button></form>
 <h2 style="margin-top:28px">Uploaded files</h2><div class="card tbl"><table><thead><tr><th>File</th><th>Type</th><th>Claims</th><th>When</th><th></th></tr></thead><tbody id="files"></tbody></table></div>
 </main><script src="/app.js"></script><script>
-(async()=>{const u=await me();nav(u.user,"/upload.html");if(!u.hipaa_signed)gate.hidden=false;
+(async()=>{const u=await me();if(!u)return;nav(u.user,"/upload.html");if(!u.hipaa_signed)gate.hidden=false;
 async function list(){const r=await api("/api/files");files.innerHTML=r.files.map(f=>`<tr><td>${esc(f.filename)}</td><td>${esc(f.kind)}</td><td>${f.claims_imported}</td><td>${esc(f.created_at)}</td><td><a href="/api/files/${esc(f.id)}/download">Download</a></td></tr>`).join("")}
 async function send(fl){for(const file of fl){const fd=new FormData();fd.append("file",file);const p=document.createElement("div");out.prepend(p);
  try{const r=await api("/api/uploads",{method:"POST",body:fd});p.className="msg ok";p.textContent=`${file.name}: ${r.kind==="document"?"stored":"imported "+r.claims_imported+" denial(s), "+money(r.denied_cents)+" at risk"}`}
