@@ -1,0 +1,108 @@
+name: Marketing & Outbound Engine CI/CD
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "marketing/**"
+      - "src/campaigns.ts"
+      - "public/index.html"
+      - "public/growth.html"
+      - "public/campaigns.html"
+      - "scripts/marketing-ci-check.mjs"
+      - "scripts/verify-live.mjs"
+      - ".github/workflows/marketing-cicd.yml"
+  pull_request:
+    branches: [main]
+    paths:
+      - "marketing/**"
+      - "src/campaigns.ts"
+      - "public/growth.html"
+      - "public/campaigns.html"
+      - "scripts/marketing-ci-check.mjs"
+      - ".github/workflows/marketing-cicd.yml"
+  schedule:
+    # Mon-Fri 13:30 UTC — pre-flight verification 30 minutes before Cloudflare's 14:00 UTC nationwide 7-touch cron
+    - cron: "30 13 * * 1-5"
+  workflow_dispatch:
+    inputs:
+      deploy_worker:
+        description: "Deploy Cloudflare Worker before live verification (if CLOUDFLARE_API_TOKEN is set)"
+        type: boolean
+        default: true
+
+permissions:
+  contents: read
+
+concurrency:
+  group: proclaim-marketing-cicd-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  marketing-ci:
+    name: Validate 7-Touch Campaigns, Playbooks & CRM Leads
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Typecheck campaign & worker code
+        run: npm run typecheck
+      - name: Run marketing CI checks (7-touch CAN-SPAM, CRM CSVs, playbooks)
+        run: npm run test:marketing
+      - name: Upload marketing status & CRM CSV artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: proclaim-marketing-bundle-${{ github.run_number }}
+          retention-days: 14
+          path: |
+            marketing/daily-status.md
+            marketing/crm/
+
+  marketing-cd:
+    name: Deploy & Verify Live Funnel, MCP Discovery & Outbound Readiness
+    needs: [marketing-ci]
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Check Cloudflare deploy token availability
+        id: cf
+        env:
+          CF_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+        run: |
+          if [ -n "$CF_TOKEN" ] && [ "${{ github.event_name }}" != "schedule" ] && [ "${{ inputs.deploy_worker || 'true' }}" = "true" ]; then
+            echo "deploy=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "deploy=false" >> "$GITHUB_OUTPUT"
+          fi
+      - name: Apply D1 migrations
+        if: steps.cf.outputs.deploy == 'true'
+        uses: cloudflare/wrangler-action@v3
+        with:
+          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          command: d1 migrations apply proclaim --remote
+      - name: Deploy PROclaim Worker (marketing, SEO & campaign engine)
+        if: steps.cf.outputs.deploy == 'true'
+        uses: cloudflare/wrangler-action@v3
+        with:
+          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          command: deploy
+      - name: Verify live funnel, SEO pages, MCP manifest, Resend & Stripe health
+        run: npm run verify:live
+      - name: Generate daily marketing status & publish GitHub Step Summary
+        run: |
+          npm run test:marketing
+          cat marketing/daily-status.md >> "$GITHUB_STEP_SUMMARY"

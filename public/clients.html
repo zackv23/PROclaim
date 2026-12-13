@@ -1,0 +1,230 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Ideal Client DB &amp; Sales Engine — PROclaim MCP</title><link rel="stylesheet" href="/styles.css">
+<style>
+.bars{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px;margin-bottom:20px}
+.bar-card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px 16px}
+.bar-top{display:flex;justify-content:space-between;font-size:.86rem;font-weight:700;margin-bottom:8px}
+.track{height:8px;border-radius:99px;background:var(--line);overflow:hidden}
+.fill{height:100%;background:var(--brand);border-radius:99px;transition:width .3s}
+.tier-a{background:#dcfce7;color:#14532d}.tier-b{background:#fef3c7;color:#78350f}.tier-c{background:var(--line);color:var(--ink)}
+</style>
+</head><body>
+<header class="top"><div class="wrap" id="nav"></div></header>
+<main class="wrap" style="padding-top:28px;padding-bottom:60px">
+<div class="row" style="justify-content:space-between;margin-bottom:8px">
+  <h1 style="margin:0">Ideal Client DB (WHO · WHERE · HOW) &amp; Sales Engine</h1>
+  <div class="row">
+    <a class="btn ghost sm" href="/api/icp/export.csv">Export Enriched CSV</a>
+    <a class="btn sm" href="/campaigns.html">7-Touch Email Campaigns →</a>
+  </div>
+</div>
+<p style="color:var(--muted);margin-bottom:20px">Nationwide 50-state licensed US medical practice database sourced from the official CMS NPPES Registry, scored for PROclaim MCP fit, gap-analyzed across <strong>WHO / WHERE / HOW</strong>, and wired straight into automated 7-touch email &amp; call/LinkedIn sales.</p>
+
+<div class="kpis" id="kpis"></div>
+<div class="bars" id="bars"></div>
+
+<div class="grid" style="margin-bottom:20px;align-items:start">
+  <div class="card">
+    <h3>Stage 1 · Live Harvest from CMS NPPES</h3>
+    <p style="color:var(--muted);font-size:.86rem;margin-top:0">Pull fresh real US practices by state &amp; specialty directly into D1 and auto-compute WHO/WHERE/HOW scores.</p>
+    <div class="row" style="margin-bottom:10px">
+      <input id="h-states" value="TX,FL,CA,IL,NY" style="flex:1" placeholder="States (comma-sep, up to 6)">
+      <select id="h-seg" style="width:auto">
+        <option>Urgent Care</option>
+        <option>Family Medicine</option>
+        <option>Internal Medicine</option>
+        <option>Pediatrics</option>
+        <option>Multi-Specialty</option>
+      </select>
+      <button class="btn sm" id="h-go" type="button">Harvest Now</button>
+    </div>
+    <div id="h-msg" class="msg" hidden></div>
+  </div>
+
+  <div class="card">
+    <h3>Stage 3 · Push Ready Clients → 7-Touch Sales Machine</h3>
+    <p style="color:var(--muted);font-size:.86rem;margin-top:0">Enroll every gap-filled client with an email straight into your active nationwide 7-touch Resend drip campaign.</p>
+    <div class="row" style="margin-bottom:10px">
+      <select id="e-camp" style="flex:1"></select>
+      <select id="e-tier" style="width:auto"><option value="">All Tiers</option><option value="A">Tier A only</option><option value="B">Tier B</option></select>
+      <button class="btn sm" id="e-go" type="button" style="background:var(--ok)">Auto-Enroll Ready →</button>
+    </div>
+    <div id="e-msg" class="msg" hidden></div>
+  </div>
+</div>
+
+<div class="card" style="margin-bottom:20px">
+  <div class="row" style="justify-content:space-between;margin-bottom:12px">
+    <h3 style="margin:0">Nationwide Ideal Clients</h3>
+    <div class="row">
+      <input id="f-q" placeholder="Search org, city, official…" style="width:200px">
+      <input id="f-st" placeholder="State (TX)" maxlength="2" style="width:92px;text-transform:uppercase">
+      <select id="f-tier" style="width:auto"><option value="">All Tiers</option><option value="A">Tier A</option><option value="B">Tier B</option><option value="C">Tier C</option></select>
+      <select id="f-gap" style="width:auto"><option value="">All Gap States</option><option value="complete">Complete (Ready)</option><option value="needs_email">Needs Email</option><option value="needs_who">Needs WHO</option></select>
+      <select id="f-stage" style="width:auto"><option value="">All Stages</option><option value="new">new</option><option value="enriched">enriched</option><option value="enrolled">enrolled</option><option value="contacted">contacted</option><option value="replied">replied</option><option value="demo_booked">demo_booked</option><option value="won">won</option></select>
+      <button class="btn ghost sm" id="f-go" type="button">Filter</button>
+    </div>
+  </div>
+  <div class="tbl"><table><thead><tr><th>Tier / Score</th><th>Practice &amp; WHERE</th><th>WHO (Decision Maker)</th><th>HOW (Channel &amp; Contact)</th><th>Gap</th><th>Stage</th><th></th></tr></thead><tbody id="rows"></tbody></table></div>
+</div>
+
+<dialog id="dlg" style="max-width:720px;width:94%;border-radius:14px;border:1px solid var(--line);background:var(--card);color:var(--ink);padding:22px">
+  <div class="row" style="justify-content:space-between;margin-bottom:10px">
+    <h2 id="m-org" style="margin:0"></h2>
+    <button class="btn ghost sm" type="button" onclick="dlg.close()">Close</button>
+  </div>
+  <p id="m-meta" style="color:var(--muted);font-size:.9rem;margin-top:0"></p>
+  <div class="row" style="margin-bottom:14px">
+    <a class="btn ghost sm" id="m-gsearch" target="_blank" rel="noopener">Find Website &amp; Email (Google)</a>
+    <a class="btn ghost sm" id="m-li" target="_blank" rel="noopener">Find Official (LinkedIn)</a>
+    <a class="btn ghost sm" id="m-maps" target="_blank" rel="noopener">Google Maps</a>
+  </div>
+  <form class="stack" id="ef">
+    <div class="row">
+      <label style="flex:1">WHO · Decision maker<input name="decision_maker_name"></label>
+      <label style="flex:1">Title<input name="decision_maker_title"></label>
+    </div>
+    <div class="row">
+      <label style="flex:1">HOW · Verified Email<input name="best_email" type="email" placeholder="owner@practice.com"></label>
+      <label style="flex:1">Phone<input name="phone"></label>
+    </div>
+    <div class="row">
+      <label style="flex:1">WHERE · Website<input name="website" placeholder="https://practice.com"></label>
+      <label style="flex:1">Sales Stage
+        <select name="outreach_stage">
+          <option>new</option><option>enriched</option><option>enrolled</option><option>contacted</option><option>replied</option><option>demo_booked</option><option>won</option><option>suppressed</option>
+        </select>
+      </label>
+    </div>
+    <label>Notes<textarea name="notes" rows="2"></textarea></label>
+    <div class="msg" id="em" hidden></div>
+    <div class="row">
+      <button class="btn sm">Save Gap Fill &amp; Rescore</button>
+    </div>
+  </form>
+  <h3 style="margin-top:18px">Ready-to-Use 30-Second Call Script &amp; Hook</h3>
+  <pre id="m-script" style="max-height:180px"></pre>
+</dialog>
+</main>
+
+<script src="/app.js"></script><script>
+let currentNpi = null, cache = [];
+(async () => {
+  const u = await me();
+  if (!u) return;
+  nav(u.user, "/clients.html");
+
+  async function loadSummary() {
+    const s = await api("/api/icp/summary");
+    const t = s.totals || {};
+    const tierA = (s.by_tier.find((x) => x.icp_tier === "A") || { n: 0 }).n;
+    const ready = (s.by_gap.find((x) => x.gap_status === "complete") || { n: 0 }).n;
+    kpis.innerHTML = [
+      ["Real US Clinics", Number(t.total || 0).toLocaleString()],
+      ["US States Covered", `${t.states_covered || 0} / 51`],
+      ["Tier-A Ideal Clients", tierA],
+      ["Est. Recoverable Pipeline", money(t.pipeline_cents || 0)],
+      ["100% Email-Ready", ready],
+    ].map(([l, v]) => `<div class="card kpi"><div class="n">${esc(v)}</div><div class="l">${esc(l)}</div></div>`).join("");
+
+    bars.innerHTML = [
+      ["WHO · Named Decision Maker", t.who_pct || 0],
+      ["WHERE · Verified US Location", t.where_pct || 0],
+      ["HOW · Direct Clinic Phone", t.phone_pct || 0],
+      ["HOW · Verified Email Filled", t.email_pct || 0],
+    ].map(([label, pct]) => `<div class="bar-card"><div class="bar-top"><span>${esc(label)}</span><span>${pct}%</span></div><div class="track"><div class="fill" style="width:${pct}%"></div></div></div>`).join("");
+  }
+
+  async function loadCampaigns() {
+    const c = await api("/api/campaigns");
+    const sel = document.getElementById("e-camp");
+    sel.innerHTML = c.campaigns.length
+      ? c.campaigns.map((x) => `<option value="${esc(x.id)}">${esc(x.name)} (${esc(x.status)})</option>`).join("")
+      : `<option value="">Create a campaign on /campaigns.html first</option>`;
+  }
+
+  async function loadClients() {
+    const p = new URLSearchParams();
+    if (document.getElementById("f-q").value.trim()) p.set("q", document.getElementById("f-q").value.trim());
+    if (document.getElementById("f-st").value.trim()) p.set("state", document.getElementById("f-st").value.trim().toUpperCase());
+    if (document.getElementById("f-tier").value) p.set("tier", document.getElementById("f-tier").value);
+    if (document.getElementById("f-gap").value) p.set("gap", document.getElementById("f-gap").value);
+    if (document.getElementById("f-stage").value) p.set("stage", document.getElementById("f-stage").value);
+    p.set("limit", "100");
+    const r = await api("/api/icp/clients?" + p.toString());
+    cache = r.clients;
+    rows.innerHTML = cache.map((c) => `<tr>
+      <td><span class="pill tier-${c.icp_tier.toLowerCase()}">Tier ${esc(c.icp_tier)} · ${c.icp_score}</span></td>
+      <td><strong>${esc(c.organization_name)}</strong><br><small style="color:var(--muted)">${esc(c.city)}, ${esc(c.state)} (${esc(c.region)}) · ${esc(c.segment)} · NPI ${esc(c.npi)}</small></td>
+      <td>${esc(c.decision_maker_name || "—")}<br><small style="color:var(--muted)">${esc(c.decision_maker_role || "")}</small></td>
+      <td>${c.best_email ? `<strong>${esc(c.best_email)}</strong><br>` : ""}<small style="color:var(--muted)">${esc(c.phone || "no phone")} · <code>${esc(c.preferred_channel)}</code></small></td>
+      <td><span class="pill">${esc(c.gap_status)}</span></td>
+      <td><span class="pill">${esc(c.outreach_stage)}</span></td>
+      <td><button class="btn ghost sm" data-npi="${esc(c.npi)}">Fill Gaps / Pitch</button></td>
+    </tr>`).join("") || `<tr><td colspan="7" style="color:var(--muted)">No matching clients. Click Harvest Now above to pull US clinics from CMS NPPES.</td></tr>`;
+  }
+
+  rows.onclick = (e) => {
+    const npi = e.target.dataset.npi;
+    if (!npi) return;
+    const c = cache.find((x) => x.npi === npi);
+    if (!c) return;
+    currentNpi = npi;
+    document.getElementById("m-org").textContent = c.organization_name;
+    document.getElementById("m-meta").textContent = `NPI ${c.npi} · ${c.segment} · ${c.city}, ${c.state} (${c.region}) · Tier ${c.icp_tier} (${c.icp_score}/100) · Est. ${money(c.est_annual_recoverable_cents)}/yr recoverable`;
+    document.getElementById("m-gsearch").href = `https://www.google.com/search?q=${encodeURIComponent(c.organization_name + " " + c.city + " " + c.state + " contact email")}`;
+    document.getElementById("m-li").href = `https://www.linkedin.com/search/results/all/?keywords=${encodeURIComponent((c.decision_maker_name || "") + " " + c.organization_name)}`;
+    document.getElementById("m-maps").href = `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(c.organization_name + " " + c.address_line1 + " " + c.city + " " + c.state)}`;
+    ef.decision_maker_name.value = c.decision_maker_name || "";
+    ef.decision_maker_title.value = c.decision_maker_title || "";
+    ef.best_email.value = c.best_email || "";
+    ef.phone.value = c.phone || "";
+    ef.website.value = c.website || "";
+    ef.outreach_stage.value = c.outreach_stage || "new";
+    ef.notes.value = c.notes || "";
+    document.getElementById("em").hidden = true;
+    const first = (c.decision_maker_name || "there").split(/\s+/)[0];
+    document.getElementById("m-script").textContent =
+      `CALL OPENER (${c.phone || "lookup phone"}):\n` +
+      `"Hi ${first}, calling about ${c.organization_name} in ${c.city} — quick question: when your ${c.segment.toLowerCase()} claims go out, do you have anything checking visit notes for 99213→99214 under-coding and unbilled procedures before they hit the clearinghouse? We built PROclaim MCP — $0 upfront, up to ${money(c.credit_tier_cents)} in year-end matching credit, and a free 10-second live tester at proclaim.zvalos.workers.dev. What's the best email to send your ${c.state} ROI link?"\n\n` +
+      `HOOK: ${c.recommended_hook}`;
+    dlg.showModal();
+  };
+
+  ef.onsubmit = async (e) => {
+    e.preventDefault();
+    if (!currentNpi) return;
+    try {
+      const r = await api("/api/icp/clients/" + currentNpi, { method: "PATCH", body: Object.fromEntries(new FormData(ef)) });
+      show(document.getElementById("em"), `Saved — Tier ${r.client.icp_tier} (${r.client.icp_score}/100), gap: ${r.client.gap_status}.`, "ok");
+      loadSummary(); loadClients();
+    } catch (x) { show(document.getElementById("em"), x.message, "err"); }
+  };
+
+  document.getElementById("h-go").onclick = async () => {
+    const states = document.getElementById("h-states").value.split(",").map((s) => s.trim().toUpperCase()).filter(Boolean);
+    const segment = document.getElementById("h-seg").value;
+    show(document.getElementById("h-msg"), "Harvesting real clinics from CMS NPPES…", "ok");
+    try {
+      const r = await api("/api/icp/harvest", { method: "POST", body: { states, segment, limit_per_state: 15 } });
+      show(document.getElementById("h-msg"), `Harvested & gap-scored ${r.records_upserted} real clinics across ${r.states.join(", ")}.`, "ok");
+      loadSummary(); loadClients();
+    } catch (x) { show(document.getElementById("h-msg"), x.message, "err"); }
+  };
+
+  document.getElementById("e-go").onclick = async () => {
+    const cid = document.getElementById("e-camp").value;
+    const tier = document.getElementById("e-tier").value;
+    try {
+      const r = await api("/api/icp/enroll", { method: "POST", body: { campaign_id: cid, tier: tier || undefined } });
+      show(document.getElementById("e-msg"), `Enrolled ${r.enrolled} ready client(s) into 7-touch email sequence (${r.candidates} matched).`, "ok");
+      loadSummary(); loadClients();
+    } catch (x) { show(document.getElementById("e-msg"), x.message, "err"); }
+  };
+
+  document.getElementById("f-go").onclick = loadClients;
+  ["f-tier", "f-gap", "f-stage"].forEach((id) => document.getElementById(id).onchange = loadClients);
+
+  await Promise.all([loadSummary(), loadCampaigns(), loadClients()]);
+})();
+</script></body></html>

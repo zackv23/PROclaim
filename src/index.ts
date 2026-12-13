@@ -11,6 +11,7 @@ import { precheckBatch, precheckVisit, type Visit } from "./precheck";
 import { checkClaim, checkClaimBatch, type Claim } from "./claimcheck";
 import { CARC_GUIDES, VERTICAL_PAGES, render835DecoderPage, renderCarcGuide, renderDenialsIndex, renderEmCalculatorPage, renderVerticalPage } from "./marketing";
 import { SEVEN_TOUCH_SEQUENCE, US_STATES, renderTouchEmail } from "./campaigns";
+import { computeWhoWhereHow, harvestNppesState, upsertIcpClients } from "./icp";
 
 type Vars = { user: { id: string; email: string; name: string; practice_id: string; auth_provider: string }; practice: { id: string; name: string; doctor_count: number; bonus_cents: number } };
 type C = Context<{ Bindings: Env; Variables: Vars }>;
@@ -400,7 +401,7 @@ app.get("/api/auth/google/callback", async (c: C) => {
   return c.redirect("/hipaa.html");
 });
 
-app.use("/api/me", requireAuth); app.use("/api/account", requireAuth); app.use("/api/settings", requireAuth); app.use("/api/settings/*", requireAuth); app.use("/api/growth/*", requireAuth); app.use("/api/campaigns", requireAuth); app.use("/api/campaigns/*", requireAuth); app.use("/api/hipaa", requireAuth);
+app.use("/api/me", requireAuth); app.use("/api/account", requireAuth); app.use("/api/settings", requireAuth); app.use("/api/settings/*", requireAuth); app.use("/api/growth/*", requireAuth); app.use("/api/campaigns", requireAuth); app.use("/api/campaigns/*", requireAuth); app.use("/api/icp/*", requireAuth); app.use("/api/hipaa", requireAuth);
 app.use("/api/summary", requireAuth); app.use("/api/claims/*", requireAuth); app.use("/api/claims", requireAuth);
 app.use("/api/uploads", requireAuth); app.use("/api/files/*", requireAuth); app.use("/api/files", requireAuth);
 app.use("/api/tokens/*", requireAuth); app.use("/api/tokens", requireAuth);
@@ -1261,11 +1262,180 @@ app.get("/api/track/click/:id", async (c: C) => {
   return c.redirect(safeUrl, 302);
 });
 
+// ---------- Ideal Client DB (WHO / WHERE / HOW gap-filling + sales engine) ----------
+app.get("/api/icp/summary", async (c: C) => {
+  const [totals, byTier, byGap, byRegion, byChannel, byStage, topStates, runs] = await Promise.all([
+    c.env.DB.prepare(
+      `SELECT COUNT(*) total,
+              COUNT(DISTINCT state) states_covered,
+              SUM(CASE WHEN decision_maker_name!='' THEN 1 ELSE 0 END) has_who,
+              SUM(CASE WHEN address_line1!='' AND city!='' AND state!='' THEN 1 ELSE 0 END) has_where,
+              SUM(CASE WHEN phone!='' THEN 1 ELSE 0 END) has_phone,
+              SUM(CASE WHEN website!='' THEN 1 ELSE 0 END) has_website,
+              SUM(CASE WHEN best_email!='' THEN 1 ELSE 0 END) has_email,
+              COALESCE(SUM(est_annual_recoverable_cents),0) pipeline_cents
+       FROM icp_clients`
+    ).first<any>(),
+    c.env.DB.prepare("SELECT icp_tier, COUNT(*) n FROM icp_clients GROUP BY icp_tier ORDER BY icp_tier").all(),
+    c.env.DB.prepare("SELECT gap_status, COUNT(*) n FROM icp_clients GROUP BY gap_status ORDER BY n DESC").all(),
+    c.env.DB.prepare("SELECT region, COUNT(*) n FROM icp_clients GROUP BY region ORDER BY n DESC").all(),
+    c.env.DB.prepare("SELECT preferred_channel, COUNT(*) n FROM icp_clients GROUP BY preferred_channel ORDER BY n DESC").all(),
+    c.env.DB.prepare("SELECT outreach_stage, COUNT(*) n FROM icp_clients GROUP BY outreach_stage ORDER BY n DESC").all(),
+    c.env.DB.prepare("SELECT state, COUNT(*) n, SUM(CASE WHEN icp_tier='A' THEN 1 ELSE 0 END) tier_a FROM icp_clients GROUP BY state ORDER BY n DESC LIMIT 15").all(),
+    c.env.DB.prepare("SELECT * FROM client_db_runs ORDER BY created_at DESC LIMIT 10").all(),
+  ]);
+  const total = Number(totals?.total || 0);
+  const pct = (v: number) => (total ? Math.round((Number(v || 0) / total) * 100) : 0);
+  return c.json({
+    totals: {
+      ...totals,
+      who_pct: pct(totals?.has_who),
+      where_pct: pct(totals?.has_where),
+      phone_pct: pct(totals?.has_phone),
+      website_pct: pct(totals?.has_website),
+      email_pct: pct(totals?.has_email),
+    },
+    by_tier: byTier.results,
+    by_gap: byGap.results,
+    by_region: byRegion.results,
+    by_channel: byChannel.results,
+    by_stage: byStage.results,
+    top_states: topStates.results,
+    recent_runs: runs.results,
+  });
+});
+
+app.get("/api/icp/clients", async (c: C) => {
+  const conds: string[] = [];
+  const binds: any[] = [];
+  const state = c.req.query("state")?.toUpperCase().trim();
+  const tier = c.req.query("tier")?.toUpperCase().trim();
+  const gap = c.req.query("gap")?.trim();
+  const stage = c.req.query("stage")?.trim();
+  const segment = c.req.query("segment")?.trim();
+  const q = c.req.query("q")?.trim();
+  if (state) { conds.push("state=?"); binds.push(state); }
+  if (tier) { conds.push("icp_tier=?"); binds.push(tier); }
+  if (gap) { conds.push("gap_status=?"); binds.push(gap); }
+  if (stage) { conds.push("outreach_stage=?"); binds.push(stage); }
+  if (segment) { conds.push("segment=?"); binds.push(segment); }
+  if (q) { conds.push("(organization_name LIKE ? OR city LIKE ? OR decision_maker_name LIKE ? OR best_email LIKE ?)"); binds.push(`%${q}%`, `%${q}%`, `%${q}%`, `%${q}%`); }
+  const where = conds.length ? "WHERE " + conds.join(" AND ") : "";
+  const lim = Math.max(1, Math.min(250, Math.floor(Number(c.req.query("limit")) || 100)));
+  const rows = (await c.env.DB.prepare(`SELECT * FROM icp_clients ${where} ORDER BY icp_score DESC, state ASC LIMIT ?`).bind(...binds, lim).all()).results;
+  return c.json({ clients: rows });
+});
+
+app.post("/api/icp/harvest", async (c: C) => {
+  const b = await c.req.json<any>().catch(() => ({}));
+  const states: string[] = Array.isArray(b.states) ? b.states.slice(0, 6) : [String(b.state || "TX")];
+  const segment = String(b.segment || "Urgent Care").trim().slice(0, 80);
+  const perState = Math.max(1, Math.min(30, Math.floor(Number(b.limit_per_state) || 15)));
+  const all = (await Promise.all(states.map((st) => harvestNppesState(st, segment, perState)))).flat();
+  const upserted = await upsertIcpClients(c.env.DB, all);
+  await c.env.DB.prepare(
+    "INSERT INTO client_db_runs (id,run_type,states_processed,records_upserted,gaps_filled) VALUES (?,?,?,?,?)"
+  ).bind(uid(), "manual_harvest", states.map((s) => s.toUpperCase()).join(","), upserted, all.filter((x) => x.decision_maker_name && x.phone).length).run();
+  return c.json({ ok: true, states: states.map((s) => s.toUpperCase()), segment, records_upserted: upserted });
+});
+
+app.patch("/api/icp/clients/:npi", async (c: C) => {
+  const npi = c.req.param("npi") ?? "";
+  const cur = await c.env.DB.prepare("SELECT * FROM icp_clients WHERE npi=?").bind(npi).first<any>();
+  if (!cur) return c.json({ error: "not found" }, 404);
+  const b = await c.req.json<any>().catch(() => ({}));
+  const merged = computeWhoWhereHow({
+    ...cur,
+    decision_maker_name: b.decision_maker_name !== undefined ? String(b.decision_maker_name) : cur.decision_maker_name,
+    decision_maker_title: b.decision_maker_title !== undefined ? String(b.decision_maker_title) : cur.decision_maker_title,
+    phone: b.phone !== undefined ? String(b.phone) : cur.phone,
+    website: b.website !== undefined ? String(b.website) : cur.website,
+    domain: b.domain !== undefined ? String(b.domain) : cur.domain,
+    best_email: b.best_email !== undefined ? String(b.best_email) : cur.best_email,
+    email_confidence: b.best_email ? "manual" : cur.email_confidence,
+    estimated_providers: b.estimated_providers !== undefined ? Number(b.estimated_providers) : cur.estimated_providers,
+  });
+  const stage = b.outreach_stage && ["new", "enriched", "enrolled", "contacted", "replied", "demo_booked", "won", "suppressed"].includes(b.outreach_stage)
+    ? b.outreach_stage
+    : cur.outreach_stage;
+  const notes = b.notes !== undefined ? String(b.notes).slice(0, 1000) : cur.notes;
+  await c.env.DB.prepare(
+    `UPDATE icp_clients SET
+      decision_maker_name=?, decision_maker_title=?, decision_maker_role=?, phone=?, website=?, domain=?,
+      best_email=?, email_confidence=?, estimated_providers=?, icp_score=?, icp_tier=?, est_annual_recoverable_cents=?,
+      credit_tier_cents=?, preferred_channel=?, recommended_hook=?, gap_status=?, outreach_stage=?, notes=?,
+      last_enriched_at=datetime('now'), updated_at=datetime('now')
+     WHERE npi=?`
+  ).bind(
+    merged.decision_maker_name, merged.decision_maker_title, merged.decision_maker_role, merged.phone, merged.website, merged.domain,
+    merged.best_email, merged.email_confidence, merged.estimated_providers, merged.icp_score, merged.icp_tier, merged.est_annual_recoverable_cents,
+    merged.credit_tier_cents, merged.preferred_channel, merged.recommended_hook, merged.gap_status, stage, notes ?? null, npi
+  ).run();
+  return c.json({ ok: true, client: { ...merged, outreach_stage: stage } });
+});
+
+app.post("/api/icp/enroll", async (c: C) => {
+  const p = c.get("practice");
+  const b = await c.req.json<any>().catch(() => ({}));
+  const cid = String(b.campaign_id ?? "").trim();
+  const camp = await c.env.DB.prepare("SELECT id FROM campaigns WHERE id=? AND practice_id=?").bind(cid, p.id).first();
+  if (!camp) return c.json({ error: "Choose one of your campaigns first." }, 400);
+  const conds = ["best_email!=''", "outreach_stage NOT IN ('enrolled','won','suppressed')"];
+  const binds: any[] = [];
+  if (b.tier) { conds.push("icp_tier=?"); binds.push(String(b.tier).toUpperCase()); }
+  if (b.state) { conds.push("state=?"); binds.push(String(b.state).toUpperCase()); }
+  const lim = Math.max(1, Math.min(250, Math.floor(Number(b.limit) || 100)));
+  const ready = (await c.env.DB.prepare(
+    `SELECT * FROM icp_clients WHERE ${conds.join(" AND ")} ORDER BY icp_score DESC LIMIT ?`
+  ).bind(...binds, lim).all<any>()).results;
+
+  let enrolled = 0;
+  for (const cl of ready) {
+    const sup = await c.env.DB.prepare("SELECT 1 x FROM unsubscribes WHERE email=?").bind(cl.best_email).first();
+    if (sup) continue;
+    const first = String(cl.decision_maker_name || "").split(/\s+/)[0] || null;
+    const r = await c.env.DB.prepare(
+      `INSERT OR IGNORE INTO campaign_prospects (id,campaign_id,email,first_name,practice_name,state,city,npi,specialty,doctor_count,unsub_token)
+       VALUES (?,?,?,?,?,?,?,?,?,?,?)`
+    ).bind(uid(), cid, cl.best_email, first, cl.organization_name, cl.state, cl.city, cl.npi, cl.segment, cl.estimated_providers, randomHex(16)).run();
+    if (r.meta.changes) {
+      enrolled++;
+      await c.env.DB.prepare("UPDATE icp_clients SET outreach_stage='enrolled', updated_at=datetime('now') WHERE npi=?").bind(cl.npi).run();
+    }
+  }
+  await c.env.DB.prepare(
+    "INSERT INTO client_db_runs (id,run_type,states_processed,enrolled_count) VALUES (?,?,?,?)"
+  ).bind(uid(), "auto_enroll", b.state ? String(b.state).toUpperCase() : "ALL", enrolled).run();
+  return c.json({ ok: true, candidates: ready.length, enrolled });
+});
+
+app.get("/api/icp/export.csv", async (c: C) => {
+  const rows = (await c.env.DB.prepare("SELECT * FROM icp_clients ORDER BY icp_score DESC LIMIT 1000").all<any>()).results;
+  const q = (v: any) => `"${String(v ?? "").replace(/"/g, '""')}"`;
+  const hdr = ["npi", "organization_name", "segment", "icp_tier", "icp_score", "decision_maker_name", "decision_maker_title", "decision_maker_role", "city", "state", "region", "phone", "website", "best_email", "preferred_channel", "gap_status", "outreach_stage", "est_annual_recoverable_usd"].join(",");
+  const lines = rows.map((r) => [
+    r.npi, r.organization_name, r.segment, r.icp_tier, r.icp_score, r.decision_maker_name, r.decision_maker_title, r.decision_maker_role,
+    r.city, r.state, r.region, r.phone, r.website, r.best_email, r.preferred_channel, r.gap_status, r.outreach_stage, Math.round((r.est_annual_recoverable_cents || 0) / 100),
+  ].map(q).join(","));
+  return new Response([hdr, ...lines].join("\n"), {
+    headers: { "content-type": "text/csv; charset=utf-8", "content-disposition": 'attachment; filename="proclaim-ideal-clients.csv"' },
+  });
+});
+
 app.notFound((c) => (c.req.path.startsWith("/api/") ? c.json({ error: "not found" }, 404) : c.env.ASSETS.fetch(c.req.raw)));
 app.onError((e, c) => { console.error(e); return c.json({ error: "Internal error" }, 500); });
 export default {
   fetch: app.fetch,
   async scheduled(_event: ScheduledEvent, env: Env, ctx: ExecutionContext) {
-    ctx.waitUntil(processDueCampaignSends(env, "https://proclaim.zvalos.workers.dev", { maxSends: 100 }));
+    ctx.waitUntil((async () => {
+      await processDueCampaignSends(env, "https://proclaim.zvalos.workers.dev", { maxSends: 100 });
+      // Rotating daily 2-state CMS NPPES refresh to keep the 50-state Ideal Client DB continuously fresh
+      const dayIdx = Math.floor(Date.now() / 864e5) % US_STATES.length;
+      const batchStates = [US_STATES[dayIdx], US_STATES[(dayIdx + 1) % US_STATES.length]];
+      const recs = (await Promise.all(batchStates.map((st) => harvestNppesState(st, "Urgent Care", 12)))).flat();
+      const n = await upsertIcpClients(env.DB, recs);
+      await env.DB.prepare("INSERT INTO client_db_runs (id,run_type,states_processed,records_upserted) VALUES (?,?,?,?)")
+        .bind(uid(), "cron_refresh", batchStates.join(","), n).run().catch(() => {});
+    })());
   },
 };

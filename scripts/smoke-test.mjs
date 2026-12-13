@@ -32,6 +32,7 @@ r = await call("/tools/835-decoder"); ok("Free 835 decoder page", r.status === 2
 r = await call("/tools/em-calculator"); ok("Free E/M auditor page", r.status === 200 && /AMA 2021/.test(r.j));
 r = await call("/growth.html"); ok("Growth command center page", r.status === 200 && /Growth &amp; Referrals/.test(r.j));
 r = await call("/campaigns.html"); ok("Nationwide 7-touch campaigns page", r.status === 200 && /7-Touch Email Campaign/.test(r.j));
+r = await call("/clients.html"); ok("Ideal Client DB & Sales Engine page", r.status === 200 && /Ideal Client DB/.test(r.j));
 r = await fetch(base + "/api/track/open/test-smoke.gif"); ok("open pixel GIF served", r.status === 200 && r.headers.get("content-type") === "image/gif");
 r = await fetch(base + "/api/track/click/test-smoke?u=" + encodeURIComponent(base + "/#roi"), { redirect: "manual" }); ok("click tracker redirects safely", r.status === 302 && (r.headers.get("location") || "").endsWith("/#roi"));
 r = await call("/api/demo/parse835", { method: "POST", body: { edi_text: edi } });
@@ -78,7 +79,8 @@ r = await call("/api/campaigns/sequence"); ok("7-touch nationwide sequence + 51 
 r = await call("/api/campaigns", { method: "POST", body: { name: "US 50-State Smoke", segment: "Urgent Care", states: "ALL", daily_cap: 50 } });
 ok("create nationwide campaign", r.status === 200 && !!r.j.id, r.j);
 const campId = r.j.id;
-r = await call(`/api/campaigns/${campId}/prospects`, { method: "POST", body: { csv: "email,first_name,practice_name,state,specialty,doctor_count\nlead1@example.com,Sarah,Austin Urgent Care,TX,Urgent Care,5\nlead2@example.com,David,Chicago Clinic,IL,Primary Care,2" } });
+const ts = Date.now();
+r = await call(`/api/campaigns/${campId}/prospects`, { method: "POST", body: { csv: `email,first_name,practice_name,state,specialty,doctor_count\nlead1-${ts}@example.com,Sarah,Austin Urgent Care,TX,Urgent Care,5\nlead2-${ts}@example.com,David,Chicago Clinic,IL,Primary Care,2` } });
 ok("bulk CSV import 2 prospects", r.status === 200 && r.j.imported === 2, r.j);
 r = await call(`/api/campaigns/${campId}/send-now`, { method: "POST", body: { dry_run: true } });
 ok("dry-run previews Touch 1 for 2 prospects", r.status === 200 && r.j.dry_run === 2 && r.j.previews?.[0]?.step === 1, r.j);
@@ -87,6 +89,20 @@ const unsubTok = r.j.prospects?.[0]?.unsub_token;
 r = await call(`/unsubscribe/${unsubTok}`); ok("CAN-SPAM 1-click unsubscribe", r.status === 200 && /unsubscribed/i.test(r.j));
 r = await call(`/api/campaigns/${campId}/send-now`, { method: "POST", body: { dry_run: true } });
 ok("unsubscribed prospect suppressed automatically", r.status === 200 && r.j.dry_run === 1, r.j);
+r = await call("/api/icp/summary"); ok("ICP summary endpoint", r.status === 200 && r.j.totals && Array.isArray(r.j.by_tier), r.j);
+r = await call("/api/icp/clients?limit=5"); ok("ICP clients listing", r.status === 200 && Array.isArray(r.j.clients), r.j);
+if (r.j.clients?.[0]) {
+  const testNpi = r.j.clients[0].npi;
+  const origEmail = r.j.clients[0].best_email || "";
+  const origStage = r.j.clients[0].outreach_stage || "new";
+  const u1 = await call(`/api/icp/clients/${testNpi}`, { method: "PATCH", body: { best_email: `icp-smoke-${Date.now()}@example.com` } });
+  ok("ICP gap-fill marks complete + email_7touch", u1.status === 200 && u1.j.client?.preferred_channel === "email_7touch", u1.j);
+  const en = await call("/api/icp/enroll", { method: "POST", body: { campaign_id: campId, limit: 5 } });
+  ok("ICP auto-enroll pushes ready client to 7-touch campaign", en.status === 200 && en.j.enrolled >= 1, en.j);
+  await call(`/api/icp/clients/${testNpi}`, { method: "PATCH", body: { best_email: origEmail, outreach_stage: origStage } });
+}
+const csvRes = await fetch(base + "/api/icp/export.csv", { headers: { cookie } });
+ok("ICP CSV export", csvRes.status === 200 && (await csvRes.text()).startsWith("npi,"));
 const fd = new FormData(); fd.append("file", new Blob([edi]), "era.edi");
 r = await fetch(base + "/api/uploads", { method: "POST", headers: { cookie }, body: fd }); ok("upload blocked before HIPAA", r.status === 409);
 r = await call("/api/hipaa", { method: "POST", body: { signer_name: "Dr Test", signer_title: "Owner", signature: "Dr Test", agree: true, entity_name: "Test Clinic" } }); ok("sign HIPAA", r.status === 200, r);
