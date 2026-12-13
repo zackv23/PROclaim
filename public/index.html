@@ -244,13 +244,15 @@ nav a:hover { background: var(--surface); color: var(--ink); }
 .btn-outline:hover { background: var(--surface); border-color: var(--muted); }
 .btn-lg { font-size: .95rem; padding: 12px 20px; border-radius: 12px; }
 @media (max-width: 720px) {
+  .wrap { padding: 0 16px; }
   .site-header .wrap { gap: 10px; padding-block: 8px; }
-  nav { order: 3; width: 100%; overflow-x: auto; flex-wrap: nowrap; padding-bottom: 2px; -webkit-overflow-scrolling: touch; }
+  nav { order: 3; flex: 0 0 100%; width: 100%; overflow-x: auto; flex-wrap: nowrap; padding-bottom: 2px; -webkit-overflow-scrolling: touch; }
   nav a { white-space: nowrap; font-size: .85rem; padding: 5px 9px; }
   .hdr-btns { margin-left: auto; }
-  .hdr-btns .btn { padding: 8px 13px; font-size: .84rem; }
-  .hero { padding: 40px 0 52px; }
-  .eyebrow { white-space: normal; line-height: 1.35; font-size: .68rem; }
+  .hdr-btns .btn { padding: 7px 12px; font-size: .84rem; }
+  .hero { padding: 36px 0 48px; }
+  .eyebrow { white-space: normal; line-height: 1.35; font-size: .68rem; max-width: 100%; }
+  .roi-breakdown { grid-template-columns: 1fr; }
 }
 .btn-sm { font-size: .82rem; padding: 7px 13px; border-radius: 8px; }
 
@@ -268,7 +270,8 @@ nav a:hover { background: var(--surface); color: var(--ink); }
   gap: 40px;
   align-items: center;
 }
-.hero-inner > *, .roi-grid > *, .dual-grid > *, .demo-shell > * { min-width: 0; }
+.hero-inner > *, .roi-grid > *, .dual-grid > *, .demo-shell > * { min-width: 0; max-width: 100%; }
+.cmp-wrap, .console, .demo-shell, .roi-card, .roi-result { max-width: 100%; }
 @media (max-width: 920px) { .hero-inner { grid-template-columns: 1fr; } }
 .eyebrow {
   display: inline-flex; align-items: center; gap: 9px;
@@ -286,7 +289,7 @@ nav a:hover { background: var(--surface); color: var(--ink); }
 @keyframes pulse { 0%, 100% { opacity: 1; } 50% { opacity: .35; } }
 .hero h1 {
   font-family: var(--ff-serif);
-  font-size: clamp(2.55rem, 5vw, 4.1rem);
+  font-size: clamp(2.2rem, 4.4vw, 3.65rem);
   font-weight: 400;
   letter-spacing: -.015em;
   margin-bottom: .32em;
@@ -367,9 +370,10 @@ nav a:hover { background: var(--surface); color: var(--ink); }
 }
 .manifesto-rule { display: block; width: 56px; height: 2px; background: var(--amber); margin: 24px auto 0; }
 .stats-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 16px; }
-@media (max-width: 820px) { .stats-grid { grid-template-columns: repeat(2, 1fr); } }
-.stat { background: var(--obs-card); border: 1px solid var(--obs-line); border-radius: 14px; padding: 22px 20px; }
-.stat .v { font-family: var(--ff-serif); font-size: clamp(1.65rem, 2.4vw, 2.05rem); color: #2dd4db; line-height: 1.1; margin-bottom: 8px; white-space: nowrap; }
+@media (max-width: 900px) { .stats-grid { grid-template-columns: repeat(2, 1fr); } }
+@media (max-width: 560px) { .stats-grid { grid-template-columns: 1fr; } }
+.stat { background: var(--obs-card); border: 1px solid var(--obs-line); border-radius: 14px; padding: 22px 20px; min-width: 0; }
+.stat .v { font-family: var(--ff-serif); font-size: clamp(1.55rem, 2.2vw, 2rem); color: #2dd4db; line-height: 1.1; margin-bottom: 8px; }
 .stat .l { font-size: .86rem; color: #94a3b8; line-height: 1.45; }
 
 /* ── Shared Section Styling ── */
