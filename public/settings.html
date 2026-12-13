@@ -1,0 +1,185 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Settings — PROclaim MCP</title><link rel="stylesheet" href="/styles.css"></head><body>
+<header class="top"><div class="wrap" id="nav"></div></header>
+<main class="wrap" style="max-width:780px;padding-top:28px;padding-bottom:56px">
+<h1>Settings</h1>
+<p style="color:var(--muted);margin-bottom:22px">Manage your profile, practice details, alert preferences, appearance, and sign-in security.</p>
+
+<section style="padding:0 0 20px">
+<div class="card">
+  <h2>Profile &amp; practice</h2>
+  <form class="stack" id="pf">
+    <div class="row">
+      <label style="flex:1">Your name<input name="name" autocomplete="name" required></label>
+      <label style="flex:1">Work email<input name="email" type="email" disabled></label>
+    </div>
+    <div class="row">
+      <label style="flex:1">Practice name<input name="practice_name" required></label>
+      <label style="flex:1">Rendering providers<input name="doctor_count" type="number" min="1" max="1000" required></label>
+    </div>
+    <div class="row">
+      <label style="flex:1">Practice NPI (10 digits, optional)<input name="npi" inputmode="numeric" maxlength="10" placeholder="1234567890"></label>
+      <label style="flex:1">Specialty
+        <select name="specialty">
+          <option value="">Select specialty…</option>
+          <option>Urgent Care</option>
+          <option>Primary Care / Family Medicine</option>
+          <option>Internal Medicine</option>
+          <option>Pediatrics</option>
+          <option>Multi-Specialty Group</option>
+          <option>RCM / Billing Company</option>
+          <option>EHR / Healthcare AI</option>
+          <option>Other</option>
+        </select>
+      </label>
+    </div>
+    <p id="tierhint" style="margin:0;color:var(--muted);font-size:.88rem"></p>
+    <div class="msg" id="pm" hidden role="status"></div>
+    <div><button class="btn">Save profile &amp; practice</button></div>
+  </form>
+</div>
+</section>
+
+<section style="padding:0 0 20px">
+<div class="card">
+  <h2>Notifications &amp; alerts</h2>
+  <form class="stack" id="nf">
+    <label>Alert email<input name="notify_email" type="email" placeholder="billing@practice.com"></label>
+    <label style="display:flex;gap:10px;align-items:center;font-weight:500"><input type="checkbox" name="notify_denials" style="width:auto"> Alert me when new denied claims or CARC flags arrive</label>
+    <label style="display:flex;gap:10px;align-items:center;font-weight:500"><input type="checkbox" name="notify_weekly" style="width:auto"> Send weekly recovery &amp; credit summary</label>
+    <div class="msg" id="nm" hidden role="status"></div>
+    <div><button class="btn">Save alert preferences</button></div>
+  </form>
+</div>
+</section>
+
+<section style="padding:0 0 20px">
+<div class="card">
+  <h2>Appearance</h2>
+  <p style="color:var(--muted);font-size:.92rem">Choose how PROclaim MCP looks in this browser.</p>
+  <div class="row" id="themes">
+    <button class="btn ghost sm" type="button" data-theme-opt="system">System</button>
+    <button class="btn ghost sm" type="button" data-theme-opt="light">Light</button>
+    <button class="btn ghost sm" type="button" data-theme-opt="dark">Dark</button>
+  </div>
+</div>
+</section>
+
+<section style="padding:0 0 20px">
+<div class="card">
+  <h2>Security &amp; sign-in</h2>
+  <p id="prov" style="color:var(--muted);font-size:.92rem"></p>
+  <form class="stack" id="pwf">
+    <label id="curwrap">Current password<input name="current_password" type="password" autocomplete="current-password" required></label>
+    <label>New password (12+ characters)<input name="new_password" type="password" minlength="12" autocomplete="new-password" required></label>
+    <div class="msg" id="pwm" hidden role="status"></div>
+    <div class="row">
+      <button class="btn" id="pwbtn">Update password</button>
+      <a class="btn ghost" href="/integrations.html#mcp">Manage MCP tokens</a>
+      <a class="btn ghost" href="/account.html">Account &amp; deletion</a>
+    </div>
+  </form>
+</div>
+</section>
+</main>
+
+<script src="/app.js"></script><script>
+const bonusLabel = (n) => n >= 3 ? "$5,000" : n === 2 ? "$2,500" : "$1,000";
+(async () => {
+  const u = await me();
+  if (!u) return;
+  nav(u.user, "/settings.html");
+  const s = await api("/api/settings");
+
+  pf.name.value = s.user.name || "";
+  pf.email.value = s.user.email || "";
+  pf.practice_name.value = s.practice.name || "";
+  pf.doctor_count.value = s.practice.doctor_count || 1;
+  pf.npi.value = s.practice.npi || "";
+  pf.specialty.value = s.practice.specialty || "";
+  const syncTier = () => {
+    const d = Math.max(1, Math.min(1000, Math.floor(Number(pf.doctor_count.value) || 1)));
+    tierhint.textContent = `Current matching protocol credit tier: ${bonusLabel(d)} (${d} provider${d > 1 ? "s" : ""}).`;
+  };
+  syncTier();
+  pf.doctor_count.oninput = syncTier;
+
+  nf.notify_email.value = s.practice.notify_email || s.user.email || "";
+  nf.notify_denials.checked = !!s.practice.notify_denials;
+  nf.notify_weekly.checked = !!s.practice.notify_weekly;
+
+  if (s.user.auth_provider === "google") {
+    prov.textContent = "Signed in with Google. You can optionally set a backup password below.";
+    curwrap.hidden = true;
+    pwf.current_password.required = false;
+    pwbtn.textContent = "Set backup password";
+  } else {
+    prov.textContent = "Signed in with email and password.";
+  }
+
+  pf.onsubmit = async (e) => {
+    e.preventDefault();
+    try {
+      const r = await api("/api/settings", {
+        method: "PATCH",
+        body: {
+          name: pf.name.value,
+          practice_name: pf.practice_name.value,
+          doctor_count: Number(pf.doctor_count.value),
+          npi: pf.npi.value,
+          specialty: pf.specialty.value,
+        },
+      });
+      show(pm, `Saved. Protocol credit tier: ${money(r.bonus_cents)}.`, "ok");
+      const fresh = await me({ required: false });
+      if (fresh) nav(fresh.user, "/settings.html");
+    } catch (x) { show(pm, x.message, "err"); }
+  };
+
+  nf.onsubmit = async (e) => {
+    e.preventDefault();
+    try {
+      await api("/api/settings", {
+        method: "PATCH",
+        body: {
+          notify_email: nf.notify_email.value,
+          notify_denials: nf.notify_denials.checked,
+          notify_weekly: nf.notify_weekly.checked,
+        },
+      });
+      show(nm, "Alert preferences saved.", "ok");
+    } catch (x) { show(nm, x.message, "err"); }
+  };
+
+  const syncThemeBtns = (cur) => {
+    document.querySelectorAll("[data-theme-opt]").forEach((b) => {
+      const active = b.dataset.themeOpt === cur;
+      b.className = active ? "btn sm" : "btn ghost sm";
+    });
+  };
+  syncThemeBtns(localStorage.getItem("proclaim_theme") || "system");
+  themes.onclick = (e) => {
+    const opt = e.target.dataset.themeOpt;
+    if (!opt) return;
+    localStorage.setItem("proclaim_theme", opt);
+    applyTheme(opt);
+    syncThemeBtns(opt);
+  };
+
+  pwf.onsubmit = async (e) => {
+    e.preventDefault();
+    try {
+      await api("/api/settings/password", {
+        method: "POST",
+        body: { current_password: pwf.current_password.value, new_password: pwf.new_password.value },
+      });
+      show(pwm, "Password updated.", "ok");
+      pwf.reset();
+      curwrap.hidden = false;
+      pwf.current_password.required = true;
+      pwbtn.textContent = "Update password";
+      prov.textContent = "Signed in with email and password.";
+    } catch (x) { show(pwm, x.message, "err"); }
+  };
+})();
+</script></body></html>

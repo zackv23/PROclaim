@@ -16,10 +16,10 @@ await check("GET / (200 + brand + tagline + $5,000)", async () => {
   const t = await r.text();
   return r.status === 200 && /PROclaim MCP/.test(t) && /category/i.test(t) && /\$5,000/.test(t);
 });
-await check("GET /protocol.html (200 + 10 tools)", async () => {
-  const r = await fetch(base + "/protocol.html");
-  const t = await r.text();
-  return r.status === 200 && /precheck_visit/.test(t) && /scrub_claim/.test(t);
+await check("GET /protocol.html + /settings.html (200)", async () => {
+  const [p, s] = await Promise.all([fetch(base + "/protocol.html"), fetch(base + "/settings.html")]);
+  const [pt, st] = await Promise.all([p.text(), s.text()]);
+  return p.status === 200 && /precheck_visit/.test(pt) && /scrub_claim/.test(pt) && s.status === 200 && /Settings — PROclaim MCP/.test(st);
 });
 await check("GET /og-card.jpg (200 image)", async () => {
   const r = await fetch(base + "/og-card.jpg");

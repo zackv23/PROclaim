@@ -362,7 +362,7 @@ app.get("/api/auth/google/callback", async (c: C) => {
   return c.redirect("/hipaa.html");
 });
 
-app.use("/api/me", requireAuth); app.use("/api/account", requireAuth); app.use("/api/hipaa", requireAuth);
+app.use("/api/me", requireAuth); app.use("/api/account", requireAuth); app.use("/api/settings", requireAuth); app.use("/api/settings/*", requireAuth); app.use("/api/hipaa", requireAuth);
 app.use("/api/summary", requireAuth); app.use("/api/claims/*", requireAuth); app.use("/api/claims", requireAuth);
 app.use("/api/uploads", requireAuth); app.use("/api/files/*", requireAuth); app.use("/api/files", requireAuth);
 app.use("/api/tokens/*", requireAuth); app.use("/api/tokens", requireAuth);
@@ -372,6 +372,80 @@ app.use("/api/claimcheck", requireAuth);
 app.use("/api/billing/checkout", requireAuth);
 
 app.get("/api/me", async (c: C) => c.json({ user: c.get("user"), practice: c.get("practice"), hipaa_signed: await hipaaSigned(c), bonus_deadline: BONUS_DEADLINE }));
+
+// ---------- user & practice settings ----------
+app.get("/api/settings", async (c: C) => {
+  const u = c.get("user"), p = c.get("practice");
+  const row = await c.env.DB.prepare(
+    "SELECT name, doctor_count, bonus_cents, npi, specialty, notify_email, COALESCE(notify_denials,1) notify_denials, COALESCE(notify_weekly,1) notify_weekly FROM practices WHERE id=?"
+  ).bind(p.id).first<any>();
+  return c.json({
+    user: { id: u.id, name: u.name, email: u.email, auth_provider: u.auth_provider },
+    practice: {
+      id: p.id,
+      name: row?.name ?? p.name,
+      doctor_count: row?.doctor_count ?? p.doctor_count,
+      bonus_cents: row?.bonus_cents ?? p.bonus_cents,
+      npi: row?.npi ?? "",
+      specialty: row?.specialty ?? "",
+      notify_email: row?.notify_email ?? u.email,
+      notify_denials: Boolean(row?.notify_denials ?? 1),
+      notify_weekly: Boolean(row?.notify_weekly ?? 1),
+    },
+  });
+});
+
+app.patch("/api/settings", async (c: C) => {
+  const b = await c.req.json<any>().catch(() => ({}));
+  const u = c.get("user"), p = c.get("practice");
+  const name = b.name !== undefined ? String(b.name).trim().slice(0, 120) : u.name;
+  const practiceName = b.practice_name !== undefined ? String(b.practice_name).trim().slice(0, 140) : p.name;
+  if (!name || !practiceName) return c.json({ error: "Your name and practice name cannot be empty." }, 400);
+  const doctors = b.doctor_count !== undefined ? Math.floor(Number(b.doctor_count)) : p.doctor_count;
+  if (!(doctors >= 1 && doctors <= 1000)) return c.json({ error: "Doctor count must be between 1 and 1,000." }, 400);
+  const npi = b.npi !== undefined ? String(b.npi).trim() : undefined;
+  if (npi !== undefined && npi !== "" && !/^\d{10}$/.test(npi)) return c.json({ error: "Practice NPI must be 10 digits." }, 400);
+  const specialty = b.specialty !== undefined ? String(b.specialty).trim().slice(0, 80) : undefined;
+  const notifyEmail = b.notify_email !== undefined ? String(b.notify_email).trim().toLowerCase().slice(0, 160) : undefined;
+  if (notifyEmail !== undefined && notifyEmail !== "" && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(notifyEmail)) {
+    return c.json({ error: "Enter a valid notification email." }, 400);
+  }
+  const notifyDenials = b.notify_denials !== undefined ? (b.notify_denials ? 1 : 0) : undefined;
+  const notifyWeekly = b.notify_weekly !== undefined ? (b.notify_weekly ? 1 : 0) : undefined;
+  const bonusCents = bonusForDoctors(doctors);
+
+  await c.env.DB.batch([
+    c.env.DB.prepare("UPDATE users SET name=? WHERE id=?").bind(name, u.id),
+    c.env.DB.prepare(
+      `UPDATE practices SET name=?, doctor_count=?, bonus_cents=?,
+        npi=COALESCE(?, npi), specialty=COALESCE(?, specialty), notify_email=COALESCE(?, notify_email),
+        notify_denials=COALESCE(?, notify_denials), notify_weekly=COALESCE(?, notify_weekly)
+       WHERE id=?`
+    ).bind(
+      practiceName, doctors, bonusCents,
+      npi ?? null, specialty ?? null, notifyEmail ?? null,
+      notifyDenials ?? null, notifyWeekly ?? null, p.id
+    ),
+  ]);
+  await audit(c, p.id, u.id, "settings_updated");
+  return c.json({ ok: true, bonus_cents: bonusCents });
+});
+
+app.post("/api/settings/password", async (c: C) => {
+  const b = await c.req.json<any>().catch(() => ({}));
+  const u = c.get("user");
+  const nextPw = String(b.new_password ?? "");
+  if (nextPw.length < 12) return c.json({ error: "New password must be at least 12 characters." }, 400);
+  const row = await c.env.DB.prepare("SELECT password_hash, password_salt, COALESCE(auth_provider,'password') auth_provider FROM users WHERE id=?").bind(u.id).first<any>();
+  if (row.auth_provider !== "google") {
+    const { hash } = await hashPassword(String(b.current_password ?? ""), row.password_salt);
+    if (!safeEqual(hash, row.password_hash)) return c.json({ error: "Current password is incorrect." }, 403);
+  }
+  const { hash, salt } = await hashPassword(nextPw);
+  await c.env.DB.prepare("UPDATE users SET password_hash=?, password_salt=?, auth_provider='password' WHERE id=?").bind(hash, salt, u.id).run();
+  await audit(c, u.practice_id, u.id, "password_updated");
+  return c.json({ ok: true });
+});
 
 app.delete("/api/account", async (c: C) => {
   const b = await c.req.json<any>().catch(() => ({}));

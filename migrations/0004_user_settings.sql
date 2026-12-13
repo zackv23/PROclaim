@@ -1,0 +1,5 @@
+ALTER TABLE practices ADD COLUMN npi TEXT;
+ALTER TABLE practices ADD COLUMN specialty TEXT;
+ALTER TABLE practices ADD COLUMN notify_email TEXT;
+ALTER TABLE practices ADD COLUMN notify_denials INTEGER NOT NULL DEFAULT 1;
+ALTER TABLE practices ADD COLUMN notify_weekly INTEGER NOT NULL DEFAULT 1;
