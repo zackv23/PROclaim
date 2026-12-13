@@ -33,10 +33,10 @@ await check("GET /robots.txt + /sitemap.xml + /llms.txt + /.well-known/mcp.json"
   const mj = await mc.json();
   return rb.status === 200 && sm.status === 200 && lm.status === 200 && mc.status === 200 && mj.tools?.length === 10;
 });
-await check("GET /api/health (ok + DB + 10 tools + encryption)", async () => {
+await check("GET /api/health (ok + DB + 10 tools + encryption + live Stripe)", async () => {
   const r = await fetch(base + "/api/health");
   const j = await r.json();
-  return r.status === 200 && j.ok === true && j.database === "ok" && j.mcp_tools === 10 && j.credential_encryption === true;
+  return r.status === 200 && j.ok === true && j.database === "ok" && j.mcp_tools === 10 && j.credential_encryption === true && j.stripe_billing === true;
 });
 await check("POST /api/demo/precheck (live E/M + add-on model)", async () => {
   const r = await fetch(base + "/api/demo/precheck", {
