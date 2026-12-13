@@ -563,11 +563,11 @@ footer .flinks a:hover { color: var(--teal); }
     <a class="logo" href="/"><em>PRO</em>claim <span class="mcp-badge">MCP</span></a>
     <nav aria-label="Main">
       <a href="/protocol.html">Protocol</a>
-      <a href="#category">Category</a>
       <a href="#roi">ROI Calculator</a>
-      <a href="#live-model">Live Model</a>
+      <a href="/tools/835-decoder">835 Decoder</a>
+      <a href="/denials">CARC Guides</a>
+      <a href="/for/urgent-care">Solutions</a>
       <a href="#pricing">Pricing</a>
-      <a href="#faq">FAQ</a>
     </nav>
     <div class="hdr-btns" id="hdr-auth">
       <a class="btn btn-outline" href="/login.html">Log in</a>
@@ -949,6 +949,46 @@ footer .flinks a:hover { color: var(--teal); }
   </div>
 </section>
 
+<section class="section" id="resources">
+  <div class="wrap">
+    <div class="section-eyebrow">Free tools, playbooks &amp; solutions</div>
+    <h2>Built for every team touching medical claims.</h2>
+    <p class="sub">Try our zero-signup diagnostic tools, explore 12 CARC denial recovery playbooks, or jump straight to your vertical.</p>
+    <div class="features-grid">
+      <a class="feat" href="/tools/835-decoder" style="text-decoration:none;color:inherit">
+        <div class="feat-icon"><svg viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 00-2 2v16a2 2 0 002 2h12a2 2 0 002-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/></svg></div>
+        <h3>Free X12 835 ERA Decoder →</h3>
+        <p>Paste synthetic X12 835 text to parse denials, exclude CARC 45 write-offs, compute dollars at risk, and preview appeal drafts instantly.</p>
+      </a>
+      <a class="feat" href="/tools/em-calculator" style="text-decoration:none;color:inherit">
+        <div class="feat-icon"><svg viewBox="0 0 24 24"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></svg></div>
+        <h3>Free AMA 2021 E/M Auditor →</h3>
+        <p>Audit office visit notes (99202–99215) for under-coding, over-coding, missed add-ons, and Modifier 25 with exact chart evidence quotes.</p>
+      </a>
+      <a class="feat" href="/denials" style="text-decoration:none;color:inherit">
+        <div class="feat-icon"><svg viewBox="0 0 24 24"><path d="M4 19.5A2.5 2.5 0 016.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 014 19.5v-15A2.5 2.5 0 016.5 2z"/></svg></div>
+        <h3>12 CARC Denial Playbooks →</h3>
+        <p>Step-by-step prevention rules and appeal templates for CARC 197, 50, 16, 97, 4, 29, 18, 96, 27, 31, 109, and 204.</p>
+      </a>
+      <a class="feat" href="/for/urgent-care" style="text-decoration:none;color:inherit">
+        <div class="feat-icon"><svg viewBox="0 0 24 24"><path d="M22 12h-4l-3 9L9 3l-3 9H2"/></svg></div>
+        <h3>For Urgent Care &amp; Primary Care →</h3>
+        <p>Recover $40K+/provider in hidden front-end under-coding, unbilled procedures, and preventable payer denials.</p>
+      </a>
+      <a class="feat" href="/for/rcm-agencies" style="text-decoration:none;color:inherit">
+        <div class="feat-icon"><svg viewBox="0 0 24 24"><rect x="2" y="7" width="20" height="14" rx="2"/><path d="M16 21V5a2 2 0 00-2-2h-4a2 2 0 00-2 2v16"/></svg></div>
+        <h3>For RCM &amp; Billing Agencies →</h3>
+        <p>Give every biller Claude MCP automation for 835 ingestion, CARC triage, CMS-1500/UB-04 scrubbing, and appeal drafting.</p>
+      </a>
+      <a class="feat" href="/for/ai-ehr-builders" style="text-decoration:none;color:inherit">
+        <div class="feat-icon"><svg viewBox="0 0 24 24"><polyline points="16 18 22 12 16 6"/><polyline points="8 6 2 12 8 18"/></svg></div>
+        <h3>For AI Scribes &amp; EHR Builders →</h3>
+        <p>Plug deterministic CPT/ICD-10/CMS-1500/UB-04 verification into your agents in 5 minutes via Streamable HTTP MCP.</p>
+      </a>
+    </div>
+  </div>
+</section>
+
 <section class="cta-section">
   <div class="wrap">
     <h2>Your AI is ready.<br>Give it the Medical Context Protocol.</h2>
@@ -965,11 +1005,14 @@ footer .flinks a:hover { color: var(--teal); }
   <div class="wrap">
     <span>© 2026 PROclaim MCP · Medical Context Protocol &amp; Model — We're not a feature, we're a category.</span>
     <div class="flinks">
-      <a href="/protocol.html">Protocol Spec</a>
+      <a href="/denials">CARC Guides</a>
+      <a href="/tools/835-decoder">835 Decoder</a>
+      <a href="/tools/em-calculator">E/M Auditor</a>
+      <a href="/for/urgent-care">Urgent Care</a>
+      <a href="/for/ai-ehr-builders">AI Builders</a>
+      <a href="/protocol.html">Protocol</a>
       <a href="/llms.txt">llms.txt</a>
       <a href="/.well-known/mcp.json">mcp.json</a>
-      <a href="/api/health">Status</a>
-      <a href="/signup.html">Get Access</a>
     </div>
   </div>
 </footer>
@@ -996,6 +1039,7 @@ fetch("/api/me", { credentials: "same-origin" }).then((r) => r.ok ? r.json() : n
       <div class="profile-header"><strong>${hEsc(u.name)}</strong><small>${hEsc(u.email)}</small></div>
       <a class="profile-item" role="menuitem" href="/settings.html"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>Settings</a>
       <a class="profile-item" role="menuitem" href="/dashboard.html"><svg viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="9"/><rect x="14" y="3" width="7" height="5"/><rect x="14" y="12" width="7" height="9"/><rect x="3" y="16" width="7" height="5"/></svg>Dashboard</a>
+      <a class="profile-item" role="menuitem" href="/growth.html"><svg viewBox="0 0 24 24"><polyline points="23 6 13.5 15.5 8.5 10.5 1 18"/><polyline points="17 6 23 6 23 12"/></svg>Growth &amp; Referrals</a>
       <a class="profile-item" role="menuitem" href="/integrations.html"><svg viewBox="0 0 24 24"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg>Integrations &amp; MCP</a>
       <a class="profile-item" role="menuitem" href="/account.html"><svg viewBox="0 0 24 24"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>Account &amp; Security</a>
       <div class="profile-sep"></div>
@@ -1010,6 +1054,7 @@ fetch("/api/me", { credentials: "same-origin" }).then((r) => r.ok ? r.json() : n
   document.getElementById("hlogout").onclick = async () => { await fetch("/api/auth/logout", { method: "POST", credentials: "same-origin" }); location.reload(); };
 }).catch(() => {});
 const qs = new URLSearchParams(location.search);
+if (qs.get("ref")) localStorage.setItem("proclaim_ref", qs.get("ref"));
 const UTM = {
   utm_source: qs.get("utm_source") || "",
   utm_medium: qs.get("utm_medium") || "",

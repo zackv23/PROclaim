@@ -24,11 +24,14 @@ const f=document.getElementById("f"),amt=document.getElementById("amt"),gbtn=doc
 const bonus=n=>n>=3?"$5,000":n==2?"$2,500":"$1,000";
 const syncBonus=()=>{const d=Math.max(1,Math.min(1000,Math.floor(Number(f.doctor_count.value)||1)));amt.textContent=bonus(d);gbtn.href="/api/auth/google?doctors="+d;};
 const qs=new URLSearchParams(location.search);
+if(qs.get("ref"))localStorage.setItem("proclaim_ref",qs.get("ref"));
+const refCode=qs.get("ref")||localStorage.getItem("proclaim_ref")||"";
 if(qs.get("doctors")){f.doctor_count.value=Math.max(1,Math.min(1000,Math.floor(Number(qs.get("doctors"))||1)));}
 if(qs.get("email")){f.email.value=qs.get("email");}
 syncBonus();
+if(refCode){tier.innerHTML=`Your year-end bonus: <span id="amt">${bonus(+f.doctor_count.value)}</span> + <strong>$1,000 referral bonus</strong>!`;}
 f.doctor_count.oninput=syncBonus;
 api("/api/auth/providers").then(p=>{if(p.google)gwrap.hidden=false;}).catch(()=>{});
-f.onsubmit=async e=>{e.preventDefault();const d=Object.fromEntries(new FormData(f));
+f.onsubmit=async e=>{e.preventDefault();const d=Object.fromEntries(new FormData(f));if(refCode)d.ref=refCode;
  try{await api("/api/auth/signup",{method:"POST",body:d});location.href="/hipaa.html"}catch(x){show(document.getElementById("m"),x.message)}};
 </script></body></html>

@@ -56,6 +56,20 @@ await check("POST /api/demo/precheck (live E/M + add-on model)", async () => {
   const j = await r.json();
   return r.status === 200 && j.result?.supported_em === "99214" && j.result?.flags?.some((f) => f.code === "94640");
 });
+await check("GET /denials + /denials/carc-197 + /for/urgent-care + /tools/835-decoder + /growth.html", async () => {
+  const urls = ["/denials", "/denials/carc-197", "/for/urgent-care", "/for/ai-ehr-builders", "/tools/835-decoder", "/tools/em-calculator", "/growth.html"];
+  const rs = await Promise.all(urls.map((u) => fetch(base + u)));
+  return rs.every((r) => r.status === 200);
+});
+await check("POST /api/demo/parse835 (live 835 decoder + appeal preview)", async () => {
+  const r = await fetch(base + "/api/demo/parse835", {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ edi_text: "CLP*SYN-1*4*320.00*0.00*0.00*12*ICN1~CAS*CO*197*320.00~" }),
+  });
+  const j = await r.json();
+  return r.status === 200 && j.denials?.length === 1 && j.total_denied_cents === 32000 && j.sample_appeals?.length === 1;
+});
 await check("POST /api/demo/scrub (live CMS-1500 scrubber)", async () => {
   const r = await fetch(base + "/api/demo/scrub", {
     method: "POST",

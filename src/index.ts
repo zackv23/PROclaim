@@ -9,6 +9,7 @@ import { importDenials } from "./claims";
 import { handleMcp } from "./mcp";
 import { precheckBatch, precheckVisit, type Visit } from "./precheck";
 import { checkClaim, checkClaimBatch, type Claim } from "./claimcheck";
+import { CARC_GUIDES, VERTICAL_PAGES, render835DecoderPage, renderCarcGuide, renderDenialsIndex, renderEmCalculatorPage, renderVerticalPage } from "./marketing";
 
 type Vars = { user: { id: string; email: string; name: string; practice_id: string; auth_provider: string }; practice: { id: string; name: string; doctor_count: number; bonus_cents: number } };
 type C = Context<{ Bindings: Env; Variables: Vars }>;
@@ -62,12 +63,30 @@ app.get("/robots.txt", (c) => {
 
 app.get("/sitemap.xml", (c) => {
   const origin = new URL(c.req.url).origin;
-  const urls = ["/", "/protocol.html", "/signup.html", "/login.html"];
+  const urls = [
+    "/", "/protocol.html", "/denials", "/tools/835-decoder", "/tools/em-calculator",
+    ...VERTICAL_PAGES.map((v) => `/for/${v.slug}`),
+    ...CARC_GUIDES.map((g) => `/denials/${g.slug}`),
+    "/signup.html", "/login.html",
+  ];
   const xml = `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${urls
-    .map((u) => `  <url><loc>${origin}${u}</loc><changefreq>weekly</changefreq><priority>${u === "/" ? "1.0" : "0.8"}</priority></url>`)
+    .map((u) => `  <url><loc>${origin}${u}</loc><changefreq>weekly</changefreq><priority>${u === "/" ? "1.0" : u.startsWith("/for/") || u.startsWith("/tools/") ? "0.9" : "0.8"}</priority></url>`)
     .join("\n")}\n</urlset>\n`;
   return c.body(xml, 200, { "content-type": "application/xml; charset=utf-8" });
 });
+
+// ---------- programmatic SEO, vertical ICP pages & viral free tools ----------
+app.get("/denials", (c) => c.html(renderDenialsIndex(new URL(c.req.url).origin)));
+app.get("/denials/:slug", (c) => {
+  const g = CARC_GUIDES.find((x) => x.slug === c.req.param("slug"));
+  return g ? c.html(renderCarcGuide(g, new URL(c.req.url).origin)) : c.notFound();
+});
+app.get("/for/:slug", (c) => {
+  const v = VERTICAL_PAGES.find((x) => x.slug === c.req.param("slug"));
+  return v ? c.html(renderVerticalPage(v, new URL(c.req.url).origin)) : c.notFound();
+});
+app.get("/tools/835-decoder", (c) => c.html(render835DecoderPage(new URL(c.req.url).origin)));
+app.get("/tools/em-calculator", (c) => c.html(renderEmCalculatorPage(new URL(c.req.url).origin)));
 
 app.get("/llms.txt", (c) => {
   const origin = new URL(c.req.url).origin;
@@ -81,7 +100,11 @@ app.get("/llms.txt", (c) => {
     `- MCP Discovery Manifest: ${origin}/.well-known/mcp.json\n` +
     `- Health Status: ${origin}/api/health\n` +
     `- Live Synthetic Model Demo (stateless, no PHI): POST ${origin}/api/demo/precheck\n` +
-    `- Live Synthetic Claim Scrubber Demo (stateless, no PHI): POST ${origin}/api/demo/scrub\n\n` +
+    `- Live Synthetic Claim Scrubber Demo (stateless, no PHI): POST ${origin}/api/demo/scrub\n` +
+    `- Free X12 835 ERA Decoder: ${origin}/tools/835-decoder\n` +
+    `- Free AMA 2021 E/M Auditor: ${origin}/tools/em-calculator\n` +
+    `- 12 CARC Denial Playbooks: ${origin}/denials\n` +
+    `- Solutions: ${VERTICAL_PAGES.map((v) => `${origin}/for/${v.slug}`).join(" | ")}\n\n` +
     `## 10 Native MCP Tools\n` +
     `- precheck_visit: AMA 2021 E/M audit (MDM or time), missed in-office add-ons, Modifier 25 — quotes chart evidence\n` +
     `- scrub_claim: CMS-1500/837P & UB-04/837I scrubber (NPI Luhn, ICD-10, pointers, timely filing, medical necessity, duplicates)\n` +
@@ -174,8 +197,8 @@ app.post("/api/leads", async (c: C) => {
 });
 
 const ALLOWED_EVENTS = new Set([
-  "page_view", "mcp_copy", "demo_precheck", "demo_scrub", "roi_calculated",
-  "lead_submitted", "cta_click", "checkout_started",
+  "page_view", "mcp_copy", "demo_precheck", "demo_scrub", "demo_835", "roi_calculated",
+  "lead_submitted", "cta_click", "checkout_started", "referral_copy",
 ]);
 app.post("/api/events", async (c: C) => {
   const b = await c.req.json<any>().catch(() => ({}));
@@ -230,13 +253,26 @@ app.post("/api/auth/signup", async (c: C) => {
   if (pw.length < 12) return c.json({ error: "Password must be at least 12 characters." }, 400);
   if (await c.env.DB.prepare("SELECT 1 x FROM users WHERE email=?").bind(email).first()) return c.json({ error: "An account with that email already exists." }, 409);
   const practiceId = uid(), userId = uid(), { hash, salt } = await hashPassword(pw);
-  await c.env.DB.batch([
-    c.env.DB.prepare("INSERT INTO practices (id,name,doctor_count,bonus_cents) VALUES (?,?,?,?)").bind(practiceId, practiceName, doctors, bonusForDoctors(doctors)),
+  const myRef = randomHex(4);
+  const incomingRef = String(b.ref ?? "").trim().toLowerCase().slice(0, 24);
+  const referrer = incomingRef
+    ? await c.env.DB.prepare("SELECT id FROM practices WHERE ref_code=?").bind(incomingRef).first<any>()
+    : null;
+  const startBonus = bonusForDoctors(doctors) + (referrer ? 100000 : 0);
+  const stmts = [
+    c.env.DB.prepare("INSERT INTO practices (id,name,doctor_count,bonus_cents,ref_code,referred_by) VALUES (?,?,?,?,?,?)").bind(practiceId, practiceName, doctors, startBonus, myRef, referrer?.id ?? null),
     c.env.DB.prepare("INSERT INTO users (id,practice_id,email,name,password_hash,password_salt) VALUES (?,?,?,?,?,?)").bind(userId, practiceId, email, name, hash, salt),
-  ]);
+  ];
+  if (referrer) {
+    stmts.push(
+      c.env.DB.prepare("INSERT INTO referrals (id,referrer_practice_id,referred_practice_id,bonus_cents) VALUES (?,?,?,?)").bind(uid(), referrer.id, practiceId, 100000),
+      c.env.DB.prepare("UPDATE practices SET bonus_cents = bonus_cents + 100000 WHERE id=?").bind(referrer.id)
+    );
+  }
+  await c.env.DB.batch(stmts);
   await startSession(c, userId);
-  await audit(c, practiceId, userId, "signup");
-  return c.json({ ok: true });
+  await audit(c, practiceId, userId, "signup", referrer ? `referred_by ${referrer.id}` : undefined);
+  return c.json({ ok: true, referral_bonus_applied: !!referrer });
 });
 
 app.post("/api/auth/login", async (c: C) => {
@@ -362,7 +398,7 @@ app.get("/api/auth/google/callback", async (c: C) => {
   return c.redirect("/hipaa.html");
 });
 
-app.use("/api/me", requireAuth); app.use("/api/account", requireAuth); app.use("/api/settings", requireAuth); app.use("/api/settings/*", requireAuth); app.use("/api/hipaa", requireAuth);
+app.use("/api/me", requireAuth); app.use("/api/account", requireAuth); app.use("/api/settings", requireAuth); app.use("/api/settings/*", requireAuth); app.use("/api/growth/*", requireAuth); app.use("/api/hipaa", requireAuth);
 app.use("/api/summary", requireAuth); app.use("/api/claims/*", requireAuth); app.use("/api/claims", requireAuth);
 app.use("/api/uploads", requireAuth); app.use("/api/files/*", requireAuth); app.use("/api/files", requireAuth);
 app.use("/api/tokens/*", requireAuth); app.use("/api/tokens", requireAuth);
@@ -372,6 +408,49 @@ app.use("/api/claimcheck", requireAuth);
 app.use("/api/billing/checkout", requireAuth);
 
 app.get("/api/me", async (c: C) => c.json({ user: c.get("user"), practice: c.get("practice"), hipaa_signed: await hipaaSigned(c), bonus_deadline: BONUS_DEADLINE }));
+
+// ---------- growth, referral & marketing command center ----------
+app.get("/api/growth/summary", async (c: C) => {
+  const p = c.get("practice");
+  let row = await c.env.DB.prepare("SELECT ref_code FROM practices WHERE id=?").bind(p.id).first<any>();
+  let refCode = row?.ref_code;
+  if (!refCode) {
+    refCode = randomHex(4);
+    await c.env.DB.prepare("UPDATE practices SET ref_code=? WHERE id=?").bind(refCode, p.id).run();
+  }
+  const [refs, leads, recentLeads, events, utms] = await Promise.all([
+    c.env.DB.prepare("SELECT COUNT(*) n, COALESCE(SUM(bonus_cents),0) cents FROM referrals WHERE referrer_practice_id=?").bind(p.id).first<any>(),
+    c.env.DB.prepare("SELECT COUNT(*) n, COALESCE(SUM(est_recoverable_cents),0) pipeline_cents FROM leads").first<any>(),
+    c.env.DB.prepare("SELECT email, practice_name, doctor_count, specialty, est_recoverable_cents, bonus_cents, utm_source, utm_campaign, created_at FROM leads ORDER BY created_at DESC LIMIT 20").all<any>(),
+    c.env.DB.prepare("SELECT event, COUNT(*) n FROM funnel_events GROUP BY event ORDER BY n DESC").all<any>(),
+    c.env.DB.prepare("SELECT COALESCE(NULLIF(utm_source,''),'direct') src, COUNT(*) n FROM funnel_events GROUP BY src ORDER BY n DESC LIMIT 12").all<any>(),
+  ]);
+  const origin = new URL(c.req.url).origin;
+  return c.json({
+    referral: {
+      code: refCode,
+      url: `${origin}/?ref=${refCode}`,
+      signup_url: `${origin}/signup.html?ref=${refCode}`,
+      referrals_count: refs?.n ?? 0,
+      referral_credit_cents: refs?.cents ?? 0,
+    },
+    funnel: {
+      total_leads: leads?.n ?? 0,
+      pipeline_recoverable_cents: leads?.pipeline_cents ?? 0,
+      recent_leads: recentLeads.results,
+      events: events.results,
+      sources: utms.results,
+    },
+    seo_pages: {
+      carc_guides: CARC_GUIDES.length,
+      vertical_pages: VERTICAL_PAGES.length,
+      free_tools: 2,
+      sitemap_url: `${origin}/sitemap.xml`,
+      llms_url: `${origin}/llms.txt`,
+      mcp_manifest_url: `${origin}/.well-known/mcp.json`,
+    },
+  });
+});
 
 // ---------- user & practice settings ----------
 app.get("/api/settings", async (c: C) => {
@@ -746,6 +825,23 @@ app.post("/api/demo/scrub", async (c: C) => {
   if (!claim || typeof claim.claim_id !== "string" || !["CMS-1500", "UB-04"].includes(claim.form) || !Array.isArray(claim.lines) || claim.lines.length > 25)
     return c.json({ error: "send a synthetic CMS-1500 or UB-04 claim object (max 25 lines)" }, 400);
   return c.json({ synthetic_demo: true, stored: false, result: checkClaim({ ...claim, test_claim: true }) });
+});
+
+app.post("/api/demo/parse835", async (c: C) => {
+  const b = await c.req.json<any>().catch(() => null);
+  const edi = String(b?.edi_text ?? "");
+  if (!edi.trim()) return c.json({ error: "Paste raw X12 835 text to decode." }, 400);
+  if (edi.length > 24000) return c.json({ error: "Demo 835 input must be 24,000 characters or fewer." }, 400);
+  try {
+    const denials = parse835(edi);
+    const total = denials.reduce((s, d) => s + d.denied_cents, 0);
+    const sampleAppeals = denials.slice(0, 10).map((d) =>
+      draftAppeal({ claim_id: d.claim_id, payer_icn: d.payer_icn, carc: d.carc, category: d.category, denied_cents: d.denied_cents }, "Your Medical Practice")
+    );
+    return c.json({ synthetic_demo: true, stored: false, denials, total_denied_cents: total, sample_appeals: sampleAppeals });
+  } catch (e: any) {
+    return c.json({ error: e?.message || "Invalid X12 835 format." }, 400);
+  }
 });
 
 // ---------- automated Stripe billing checkout & webhook ----------

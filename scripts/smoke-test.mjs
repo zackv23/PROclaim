@@ -23,7 +23,16 @@ r = await call("/signup.html"); ok("signup page has Google button", r.status ===
 r = await call("/settings.html"); ok("settings page served", r.status === 200 && /Settings — PROclaim MCP/.test(r.j));
 r = await call("/app.js"); ok("profile menu dropdown has Settings link", r.status === 200 && /profile-dropdown/.test(r.j) && /\/settings\.html/.test(r.j));
 r = await call("/robots.txt"); ok("robots.txt", r.status === 200 && /Sitemap:/.test(r.j));
-r = await call("/sitemap.xml"); ok("sitemap.xml", r.status === 200 && /<urlset/.test(r.j));
+r = await call("/sitemap.xml"); ok("sitemap.xml has 20+ SEO URLs", r.status === 200 && (r.j.match(/<url>/g) || []).length >= 20);
+r = await call("/denials"); ok("CARC denials hub", r.status === 200 && /CARC 197/.test(r.j));
+r = await call("/denials/carc-197"); ok("CARC 197 SEO playbook", r.status === 200 && /Precertification/.test(r.j));
+r = await call("/for/urgent-care"); ok("Urgent care vertical page", r.status === 200 && /Urgent Care/.test(r.j));
+r = await call("/for/ai-ehr-builders"); ok("AI/EHR vertical page", r.status === 200 && /Medical Context Model/.test(r.j));
+r = await call("/tools/835-decoder"); ok("Free 835 decoder page", r.status === 200 && /X12 835/.test(r.j));
+r = await call("/tools/em-calculator"); ok("Free E/M auditor page", r.status === 200 && /AMA 2021/.test(r.j));
+r = await call("/growth.html"); ok("Growth command center page", r.status === 200 && /Growth &amp; Referrals/.test(r.j));
+r = await call("/api/demo/parse835", { method: "POST", body: { edi_text: edi } });
+ok("demo parse835 decodes 2 denials + appeal", r.status === 200 && r.j.denials?.length === 2 && r.j.total_denied_cents === 77000 && r.j.sample_appeals?.length === 2, r.j);
 r = await call("/llms.txt"); ok("llms.txt", r.status === 200 && /PROclaim MCP/.test(r.j));
 r = await call("/.well-known/mcp.json"); ok(".well-known/mcp.json", r.status === 200 && r.j.tools?.length === 10, r.j);
 r = await fetch(base + "/og-card.jpg"); ok("og-card.jpg served", r.status === 200 && Number(r.headers.get("content-length") || 1) > 0);
@@ -61,6 +70,7 @@ r = await call("/api/settings"); ok("get settings", r.status === 200 && r.j.prac
 r = await call("/api/settings", { method: "PATCH", body: { name: "Dr Updated", practice_name: "Updated Clinic", doctor_count: 5, npi: "1234567890", specialty: "Urgent Care", notify_denials: true, notify_weekly: false } });
 ok("patch settings", r.status === 200 && r.j.ok && r.j.bonus_cents === 500000, r.j);
 r = await call("/api/settings"); ok("settings persisted", r.j.user?.name === "Dr Updated" && r.j.practice?.npi === "1234567890" && r.j.practice?.notify_weekly === false, r.j);
+r = await call("/api/growth/summary"); ok("growth summary + referral link", r.status === 200 && r.j.referral?.code && r.j.seo_pages?.carc_guides === 12, r.j);
 const fd = new FormData(); fd.append("file", new Blob([edi]), "era.edi");
 r = await fetch(base + "/api/uploads", { method: "POST", headers: { cookie }, body: fd }); ok("upload blocked before HIPAA", r.status === 409);
 r = await call("/api/hipaa", { method: "POST", body: { signer_name: "Dr Test", signer_title: "Owner", signature: "Dr Test", agree: true, entity_name: "Test Clinic" } }); ok("sign HIPAA", r.status === 200, r);
