@@ -15,7 +15,7 @@ const check = async (name, fn) => {
 await check("GET / (200 + brand + tagline + $5,000 + security headers)", async () => {
   const r = await fetch(base + "/");
   const t = await r.text();
-  return r.status === 200 && /PROclaim MCP/.test(t) && /category/i.test(t) && /\$5,000/.test(t) &&
+  return r.status === 200 && /Proclaim/.test(t) && /category/i.test(t) && /\$5,000/.test(t) &&
     r.headers.get("x-frame-options") === "DENY" && r.headers.get("x-content-type-options") === "nosniff";
 });
 await check("Canonical extensionless routes return 200 with zero 307 redirects", async () => {

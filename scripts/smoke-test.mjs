@@ -15,13 +15,13 @@ const email = `t${Date.now()}@example.com`, pw = "correct-horse-battery";
 const edi = "ISA*00*          *00*          *ZZ*PAYERID        *ZZ*PROVIDERID     *261112*0430*^*00501*000000001*0*P*:~CLP*CLM-1*4*450.00*0.00*0.00*12*ICN1~CAS*CO*50*450.00~CLP*CLM-2*1*200.00*150.00*0.00*12*ICN2~CAS*CO*45*50.00~CLP*CLM-3*4*320.00*0.00*0.00*12*ICN3~CAS*CO*197*320.00~SE*8*0001~";
 
 // Public marketing, SEO, AEO, agent discovery & live demo endpoints
-let r = await call("/"); ok("hero page", r.status === 200 && /\$5,000/.test(r.j) && /PROclaim MCP/.test(r.j));
+let r = await call("/"); ok("hero page", r.status === 200 && /\$5,000/.test(r.j) && /Proclaim/.test(r.j));
 r = await call("/api/health");
 ok("health endpoint + security headers + CORS", r.status === 200 && r.j.ok === true && r.j.mcp_tools === 10 && r.headers.get("x-frame-options") === "DENY" && r.headers.get("x-content-type-options") === "nosniff" && r.headers.get("access-control-allow-origin") === "*", r.j);
 r = await call("/api/auth/providers"); ok("auth providers endpoint", r.status === 200 && r.j.password === true && typeof r.j.google === "boolean", r.j);
 r = await call("/login.html"); ok("login page has Google button", r.status === 200 && /Continue with Google/.test(r.j));
 r = await call("/signup.html"); ok("signup page has Google button", r.status === 200 && /Continue with Google/.test(r.j));
-r = await call("/settings.html"); ok("settings page served", r.status === 200 && /Settings — PROclaim MCP/.test(r.j));
+r = await call("/settings.html"); ok("settings page served", r.status === 200 && /Settings — Proclaim/.test(r.j));
 r = await call("/app.js"); ok("profile menu dropdown has Settings link", r.status === 200 && /profile-dropdown/.test(r.j) && /\/settings"/.test(r.j));
 r = await call("/robots.txt"); ok("robots.txt", r.status === 200 && /Sitemap:/.test(r.j));
 r = await call("/sitemap.xml"); ok("sitemap.xml has 20+ SEO URLs", r.status === 200 && (r.j.match(/<url>/g) || []).length >= 20);
@@ -39,7 +39,7 @@ r = await fetch(base + "/api/track/open/test-smoke.gif"); ok("open pixel GIF ser
 r = await fetch(base + "/api/track/click/test-smoke?u=" + encodeURIComponent(base + "/#roi"), { redirect: "manual" }); ok("click tracker redirects safely", r.status === 302 && (r.headers.get("location") || "").endsWith("/#roi"));
 r = await call("/api/demo/parse835", { method: "POST", body: { edi_text: edi } });
 ok("demo parse835 decodes 2 denials + appeal", r.status === 200 && r.j.denials?.length === 2 && r.j.total_denied_cents === 77000 && r.j.sample_appeals?.length === 2, r.j);
-r = await call("/llms.txt"); ok("llms.txt", r.status === 200 && /PROclaim MCP/.test(r.j));
+r = await call("/llms.txt"); ok("llms.txt", r.status === 200 && /Proclaim/.test(r.j));
 r = await call("/.well-known/mcp.json"); ok(".well-known/mcp.json + CORS", r.status === 200 && r.j.tools?.length === 10 && r.headers.get("access-control-allow-origin") === "*", r.j);
 r = await fetch(base + "/og-card.jpg"); ok("og-card.jpg served", r.status === 200 && Number(r.headers.get("content-length") || 1) > 0);
 r = await call("/api/metrics/public"); ok("public metrics", r.status === 200 && r.j.synthetic_benchmark?.exact_match_pct === 100, r.j);

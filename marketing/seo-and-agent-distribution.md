@@ -1,4 +1,4 @@
-# PROclaim MCP — SEO, AEO & AI-Agent Distribution Engine
+# Proclaim — SEO, AEO & AI-Agent Distribution Engine
 
 ## Already Live & Automated on the Worker
 - **`/robots.txt`** — Points crawlers to `/sitemap.xml`, blocks `/api/` and `/connect/`.

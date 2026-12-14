@@ -16,7 +16,7 @@ const TOOLS = [
   { name: "list_connections", description: "List connected EHR/EMR/practice-management/billing systems and their status.", inputSchema: { type: "object", properties: {} } },
   {
     name: "precheck_visit",
-    description: "Run the PROclaim Medical Context Model on a visit note vs billed CPT codes (AMA 2021 E/M, missed add-ons, Modifier 25). Stateless; quotes note evidence.",
+    description: "Run the Proclaim Medical Context Model on a visit note vs billed CPT codes (AMA 2021 E/M, missed add-ons, Modifier 25). Stateless; quotes note evidence.",
     inputSchema: {
       type: "object",
       properties: {
@@ -32,7 +32,7 @@ const TOOLS = [
   },
   {
     name: "scrub_claim",
-    description: "Run the PROclaim CMS-1500 / UB-04 claim scrubber (NPI, ICD-10, pointers, timely filing, medical necessity, duplicates, optional visit precheck). Stateless.",
+    description: "Run the Proclaim CMS-1500 / UB-04 claim scrubber (NPI, ICD-10, pointers, timely filing, medical necessity, duplicates, optional visit precheck). Stateless.",
     inputSchema: {
       type: "object",
       properties: {
@@ -116,7 +116,7 @@ export async function handleMcp(env: Env, practiceId: string, practiceName: stri
       switch (m.method) {
         case "initialize":
           return ok(m.id, { protocolVersion: m.params?.protocolVersion ?? "2025-06-18", capabilities: { tools: {} }, serverInfo: { name: "proclaim", version: "0.3.0" },
-            instructions: "PROclaim MCP — Medical Context Protocol & Model. Tools for pre-submission E/M auditing, CMS-1500/UB-04 claim scrubbing, X12 835 parsing, CARC triage, and denial recovery. Contains PHI: use only within HIPAA-compliant workflows." });
+            instructions: "Proclaim — Medical Context Protocol & Model. Tools for pre-submission E/M auditing, CMS-1500/UB-04 claim scrubbing, X12 835 parsing, CARC triage, and denial recovery. Contains PHI: use only within HIPAA-compliant workflows." });
         case "ping": return ok(m.id, {});
         case "tools/list": return ok(m.id, { tools: TOOLS });
         case "tools/call": return ok(m.id, await callTool(env, practiceId, practiceName, m.params?.name, m.params?.arguments ?? {}));

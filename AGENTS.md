@@ -1,9 +1,9 @@
-# PROclaim MCP (`/Users/zack/developer/PROclaim`) — Canonical Project Rules
+# Proclaim (`/Users/zack/developer/Proclaim`) — Canonical Project Rules
 
-Single canonical rulebook for `PROclaim` (symlinked by `CLAUDE.md` and `GEMINI.md`).
+Single canonical rulebook for `Proclaim` (symlinked by `CLAUDE.md` and `GEMINI.md`).
 
 ## Product & Deployment State
-- **Brand:** PROclaim MCP — *Medical Context Protocol & Model* ("We're not a feature, we're a category.").
+- **Brand:** Proclaim — *Medical Context Protocol & Model* ("We're not a feature, we're a category.").
 - **Worker:** `proclaim` on Cloudflare account `942e50de2b259c5d0290bb04b5821ebe` (`zvalos` subdomain) → `https://proclaim.zvalos.workers.dev`
 - **D1 Database:** `proclaim` (`05135acf-df6f-4180-82a3-2514982fca02`, WNAM); `migrations/0001_init.sql` applied.
 - **R2:** Optional/disabled until enabled on the Cloudflare account (`Env.FILES` optional).
@@ -12,7 +12,7 @@ Single canonical rulebook for `PROclaim` (symlinked by `CLAUDE.md` and `GEMINI.m
 - **Health Endpoint:** `GET /api/health`
 
 ## Key Paths
-- `public/index.html` — PROclaim MCP landing page + interactive MCP console + live model sandbox.
+- `public/index.html` — Proclaim landing page + interactive MCP console + live model sandbox.
 - `public/protocol.html` — Full 10-tool MCP + REST API specification and live health panel.
 - `src/index.ts` — Hono Worker routes (auth, HIPAA gate, claims, uploads, MCP, quick connect, `/api/precheck`, `/api/claimcheck`, `/api/demo/precheck`).
 - `src/mcp.ts` — 10-tool MCP server (`serverInfo.name = "proclaim"`).

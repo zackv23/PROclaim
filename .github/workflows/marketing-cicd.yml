@@ -93,7 +93,7 @@ jobs:
           apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
           command: d1 migrations apply proclaim --remote
-      - name: Deploy PROclaim Worker (marketing, SEO & campaign engine)
+      - name: Deploy Proclaim Worker (marketing, SEO & campaign engine)
         if: steps.cf.outputs.deploy == 'true'
         uses: cloudflare/wrangler-action@v3
         with:

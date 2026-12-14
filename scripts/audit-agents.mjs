@@ -1,4 +1,4 @@
-// Unified audit for PROclaim MCP marketing agents, local daemons, pricing drift, CRM sync & live deliverability.
+// Unified audit for Proclaim marketing agents, local daemons, pricing drift, CRM sync & live deliverability.
 import { execSync } from "node:child_process";
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join, resolve } from "node:path";

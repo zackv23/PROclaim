@@ -1,6 +1,6 @@
-# PROclaim MCP — Ready-to-Publish Launch Campaigns
+# Proclaim — Ready-to-Publish Launch Campaigns
 
-All links include UTM parameters tracked automatically in PROclaim's first-party D1 `funnel_events` and `leads` tables.
+All links include UTM parameters tracked automatically in Proclaim's first-party D1 `funnel_events` and `leads` tables.
 
 ---
 
@@ -10,7 +10,7 @@ All links include UTM parameters tracked automatically in PROclaim's first-party
 Payers use automated AI to deny medical claims in milliseconds.
 Clinics still fight back with humans clicking through 1990s billing queues.
 
-Today we're launching **PROclaim MCP** — the Medical Context Protocol & Model.
+Today we're launching **Proclaim** — the Medical Context Protocol & Model.
 
 We're not a feature. We're a category.
 
@@ -24,7 +24,7 @@ Every practice leaks money in TWO places:
 Legacy RCM tools only touch #1.
 
 **Post 3 (Protocol + Model):**
-PROclaim MCP isn't software a human logs into — it's infrastructure that AI talks to.
+Proclaim isn't software a human logs into — it's infrastructure that AI talks to.
 
 Connect Claude, your EHR copilot, or any RCM agent over Streamable HTTP MCP (`POST /mcp`) to 10 native tools:
 • `precheck_visit` (AMA 2021 E/M, add-ons, Modifier 25)
@@ -34,7 +34,7 @@ Connect Claude, your EHR copilot, or any RCM agent over Streamable HTTP MCP (`PO
 **Post 4 (Zero Hallucinations):**
 LLMs shouldn't guess CPT codes.
 
-PROclaim's Medical Context Model is 100% deterministic and quotes the exact sentence in the visit note backing every flag.
+Proclaim's Medical Context Model is 100% deterministic and quotes the exact sentence in the visit note backing every flag.
 • 100% exact match / precision / recall across 2,000 synthetic claims (1,000 main + 1,000 held-out).
 • Catches BOTH under-coding AND over-coding.
 
@@ -58,13 +58,13 @@ Calculate your practice's leakage here: https://proclaim.zvalos.workers.dev/?utm
 
 **Headline:** Billing tools are features. Protocols and models are categories.
 
-We just launched **PROclaim MCP — Medical Context Protocol & Model**.
+We just launched **Proclaim — Medical Context Protocol & Model**.
 
 For 20 years, healthcare revenue cycle software has been built the exact same way: bolt another dashboard onto an EHR and hire more humans to click through denial queues 45 days after a visit.
 
 Meanwhile, payers deployed automated engines that reject claims in milliseconds — and practices quietly lose tens of thousands per provider to documented care that never even made it onto the CMS-1500.
 
-We built PROclaim MCP from a different premise:
+We built Proclaim from a different premise:
 **We're not software a human logs into. We're infrastructure that AI talks to.**
 
 - **The Protocol:** A remote Streamable HTTP MCP server (`POST /mcp`) with 10 structured tools that Claude, EHR copilots, and RCM agents call directly.
@@ -80,10 +80,10 @@ https://proclaim.zvalos.workers.dev/?utm_source=linkedin&utm_campaign=founder_la
 
 ## 3. Hacker News (`Show HN`)
 
-**Title:** `Show HN: PROclaim MCP – Medical Context Protocol & Model for AI claim verification`
+**Title:** `Show HN: Proclaim – Medical Context Protocol & Model for AI claim verification`
 
 **Body:**
-Hi HN — I built PROclaim MCP, a Cloudflare Worker + D1 remote MCP server (`POST /mcp`) paired with a deterministic medical claim verification & denial-recovery model.
+Hi HN — I built Proclaim, a Cloudflare Worker + D1 remote MCP server (`POST /mcp`) paired with a deterministic medical claim verification & denial-recovery model.
 
 Instead of asking an LLM to hallucinate CPT codes or payer edits, any MCP client (Claude, Claude Code, or an EHR/RCM agent) calls deterministic tools over Streamable HTTP JSON-RPC 2.0:
 - `precheck_visit`: AMA 2021 E/M (2-of-3 MDM or total time), negation-aware, flagging under-coding, over-coding, missed in-office add-ons, and Modifier 25 — quoting the exact chart sentences behind every flag.
@@ -99,7 +99,7 @@ Protocol spec & discovery manifests: `/protocol.html`, `/.well-known/mcp.json`, 
 
 ## 4. MCP Registries & Directories (Smithery / Glama / Awesome-MCP / Anthropic)
 
-- **Name:** `PROclaim MCP`
+- **Name:** `Proclaim`
 - **Tagline:** Medical Context Protocol & Model — AI-native medical claim verification, CMS-1500/UB-04 scrubbing & X12 835 denial recovery.
 - **Transport:** Streamable HTTP (`POST https://proclaim.zvalos.workers.dev/mcp`)
 - **Discovery Manifest:** `https://proclaim.zvalos.workers.dev/.well-known/mcp.json`

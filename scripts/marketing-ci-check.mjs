@@ -1,4 +1,4 @@
-// CI/CD Quality Gate for PROclaim MCP Marketing & Outbound Sales Engine.
+// CI/CD Quality Gate for Proclaim Marketing & Outbound Sales Engine.
 // Validates 7-touch campaign rendering (CAN-SPAM, UTM, tracking), CRM CSV integrity,
 // marketing playbooks, and writes marketing/daily-status.md for CI step summaries.
 
@@ -71,8 +71,8 @@ for (const v of testVerticals) {
       origin: "https://proclaim.zvalos.workers.dev",
       campaignId: "ci-verify",
       sendId: `send-${touch.step}`,
-      senderName: "Zack · PROclaim MCP",
-      physicalAddress: "PROclaim MCP · United States",
+      senderName: "Zack · Proclaim",
+      physicalAddress: "Proclaim · United States",
       unsubToken: "tok-ci-verify",
       prospect: {
         first_name: "Jordan",
@@ -88,7 +88,7 @@ for (const v of testVerticals) {
     assert.ok(rendered.text.includes("/unsubscribe/tok-ci-verify"), `Step ${touch.step}: missing unsubscribe URL in text`);
     assert.ok(rendered.html.includes("/unsubscribe/tok-ci-verify"), `Step ${touch.step}: missing unsubscribe URL in HTML`);
     assert.ok(rendered.html.includes("/api/track/open/"), `Step ${touch.step}: missing open tracker pixel`);
-    assert.ok(rendered.text.includes("PROclaim MCP · United States"), `Step ${touch.step}: missing CAN-SPAM physical address`);
+    assert.ok(rendered.text.includes("Proclaim · United States"), `Step ${touch.step}: missing CAN-SPAM physical address`);
     assert.ok(!SECRET_RE.test(rendered.html), `Step ${touch.step}: secret pattern detected`);
     if (touch.step === 4) {
       assert.ok(rendered.text.includes(encodeURIComponent(`/for/${v.expectedSlug}`)), `Step 4: wrong vertical slug for ${v.specialty}`);
@@ -125,7 +125,7 @@ for (const col of ["Company", "First Name", "Last Name", "Email", "Website", "St
 for (const col of ["Name", "Product", "Segment", "Status", "Priority", "Website", "Outreach Sequence"]) {
   assert.ok(moCsv.headers.includes(col), `Monday CSV missing column: ${col}`);
 }
-assert.ok(sfCsv.records.length >= 25, `Expected >=25 PROclaim leads, got ${sfCsv.records.length}`);
+assert.ok(sfCsv.records.length >= 25, `Expected >=25 Proclaim leads, got ${sfCsv.records.length}`);
 assert.equal(sfCsv.records.length, moCsv.records.length, "Salesforce and Monday CRM lead counts diverged");
 
 const bySegment = {};
@@ -145,7 +145,7 @@ console.log(`PASS crm-csvs (${moCsv.records.length} leads | ${withEmail} emails 
 // 4. Write daily marketing status markdown for CI artifacts & GitHub Step Summary
 const today = new Date().toISOString().slice(0, 10);
 const statusLines = [
-  `# PROclaim MCP — Marketing Engine CI/CD Status (${today})`,
+  `# Proclaim — Marketing Engine CI/CD Status (${today})`,
   "",
   `- **Live Worker:** \`https://proclaim.zvalos.workers.dev\``,
   `- **Autonomous Outbound Cron:** \`0 14 * * 1-5\` (Mon–Fri 14:00 UTC / 9:00 AM ET via Cloudflare Cron Triggers + Resend)`,

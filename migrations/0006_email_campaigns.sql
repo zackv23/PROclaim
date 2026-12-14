@@ -6,9 +6,9 @@ CREATE TABLE campaigns (
   states TEXT NOT NULL DEFAULT 'ALL',
   status TEXT NOT NULL DEFAULT 'draft',
   daily_cap INTEGER NOT NULL DEFAULT 50,
-  sender_name TEXT NOT NULL DEFAULT 'Zack at PROclaim MCP',
+  sender_name TEXT NOT NULL DEFAULT 'Zack at Proclaim',
   reply_to TEXT NOT NULL,
-  physical_address TEXT NOT NULL DEFAULT 'PROclaim MCP · United States',
+  physical_address TEXT NOT NULL DEFAULT 'Proclaim · United States',
   created_at TEXT NOT NULL DEFAULT (datetime('now')),
   updated_at TEXT NOT NULL DEFAULT (datetime('now'))
 );

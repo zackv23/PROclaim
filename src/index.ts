@@ -77,10 +77,12 @@ async function computePracticeBilling(db: D1Database, practiceId: string, bonusC
 // Global security headers on every Worker response.
 app.use("*", async (c, next) => {
   await next();
+  c.header("X-WZV-Entity", "WZV");
   c.header("X-Frame-Options", "DENY");
   c.header("X-Content-Type-Options", "nosniff");
   c.header("Referrer-Policy", "strict-origin-when-cross-origin");
   c.header("Permissions-Policy", "camera=(), microphone=(), geolocation=()");
+  c.header("Cross-Origin-Opener-Policy", "same-origin");
   c.header("Strict-Transport-Security", "max-age=31536000; includeSubDomains");
 });
 
@@ -196,7 +198,7 @@ app.get("/llms.txt", (c) => {
   logServerVisit(c, "ai_discovery", "/llms.txt", false);
   const origin = new URL(c.req.url).origin;
   return c.text(
-    `# PROclaim MCP — Medical Context Protocol & Model\n\n` +
+    `# Proclaim — Medical Context Protocol & Model\n\n` +
     `> We're not a feature, we're a category. AI-native infrastructure for medical claim verification, CMS-1500/UB-04 scrubbing, X12 835 remittance parsing, and denial recovery.\n\n` +
     `## Endpoints\n` +
     `- Website: ${origin}/\n` +
@@ -237,7 +239,7 @@ app.get("/llms-full.txt", (c) => {
     `### ${v.badge} (${origin}/for/${v.slug})\n${v.headline}\n${v.subhead}\nProof: ${v.proofStat} — ${v.proofLabel}\n`
   ).join("\n");
   return c.text(
-    `# PROclaim MCP — Complete Medical Context Protocol & Model Reference\n\n` +
+    `# Proclaim — Complete Medical Context Protocol & Model Reference\n\n` +
     `> We're not a feature, we're a category. Deterministic Streamable HTTP MCP server + clinical-to-claim verification model.\n\n` +
     `## Connect Any AI Agent in 1 Command\n` +
     `claude mcp add --transport http proclaim ${origin}/mcp --header "Authorization: Bearer dop_<token>"\n\n` +
@@ -255,7 +257,7 @@ app.get("/.well-known/mcp.json", (c) => {
   logServerVisit(c, "ai_discovery", "/.well-known/mcp.json", false);
   const origin = new URL(c.req.url).origin;
   return c.json({
-    name: "PROclaim MCP",
+    name: "Proclaim",
     description: "Medical Context Protocol & Model — We're not a feature, we're a category.",
     protocol: "model-context-protocol",
     transport: "streamable-http",
@@ -319,7 +321,7 @@ app.post("/api/leads", async (c: C) => {
         method: "POST",
         headers: { "content-type": "application/json" },
         body: JSON.stringify({
-          text: `PROclaim MCP Lead: ${email} (${practiceName ?? "Practice"}, ${doctors} providers, est. $${Math.round(estRecoverableCents / 100).toLocaleString()}/yr recoverable, $${(bonusCents / 100).toLocaleString()} credit tier)`,
+          text: `Proclaim Lead: ${email} (${practiceName ?? "Practice"}, ${doctors} providers, est. $${Math.round(estRecoverableCents / 100).toLocaleString()}/yr recoverable, $${(bonusCents / 100).toLocaleString()} credit tier)`,
         }),
       }).catch(() => {})
     );
@@ -1194,9 +1196,9 @@ app.post("/api/billing/checkout", async (c: C) => {
     params["line_items[0][price_data][currency]"] = "usd";
     params["line_items[0][price_data][unit_amount]"] = String(amountCents);
     params["line_items[0][price_data][product_data][name]"] =
-      kind === "enterprise_monthly" ? "PROclaim MCP — Enterprise Protocol Plan"
-      : kind === "priority_onboarding" ? "PROclaim MCP — Priority EHR & MCP Onboarding"
-      : "PROclaim MCP — Protocol Recovery Fees";
+      kind === "enterprise_monthly" ? "Proclaim — Enterprise Protocol Plan"
+      : kind === "priority_onboarding" ? "Proclaim — Priority EHR & MCP Onboarding"
+      : "Proclaim — Protocol Recovery Fees";
     if (kind === "enterprise_monthly") params["line_items[0][price_data][recurring][interval]"] = "month";
   }
   const res = await stripePost(c.env, "/checkout/sessions", params);
@@ -1445,9 +1447,9 @@ app.post("/api/campaigns", async (c: C) => {
   const segment = String(b.segment ?? "Urgent Care").trim().slice(0, 80);
   const states = String(b.states ?? "ALL").trim().toUpperCase().slice(0, 200) || "ALL";
   const dailyCap = Math.max(1, Math.min(500, Math.floor(Number(b.daily_cap) || 50)));
-  const senderName = String(b.sender_name ?? `${u.name} · PROclaim MCP`).trim().slice(0, 100);
+  const senderName = String(b.sender_name ?? `${u.name} · Proclaim`).trim().slice(0, 100);
   const replyTo = String(b.reply_to ?? u.email).trim().toLowerCase().slice(0, 160);
-  const physicalAddress = String(b.physical_address ?? "PROclaim MCP · United States").trim().slice(0, 200);
+  const physicalAddress = String(b.physical_address ?? "Proclaim · United States").trim().slice(0, 200);
   const id = uid();
   await c.env.DB.prepare(
     "INSERT INTO campaigns (id,practice_id,name,segment,states,status,daily_cap,sender_name,reply_to,physical_address) VALUES (?,?,?,?,?,'draft',?,?,?,?)"
@@ -1628,7 +1630,7 @@ const handleUnsub = async (c: C) => {
       c.env.DB.prepare("UPDATE campaign_prospects SET status='unsubscribed' WHERE email=?").bind(row.email),
     ]);
   }
-  return c.html(`<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Unsubscribed — PROclaim MCP</title><link rel="stylesheet" href="/styles.css"></head><body><main class="wrap" style="max-width:540px;padding:64px 16px;text-align:center"><div class="card"><h1>You're unsubscribed</h1><p>We've removed your email from all PROclaim MCP outbound campaigns permanently. You will not receive further follow-ups.</p><p><a class="btn ghost sm" href="/">Return to PROclaim MCP</a></p></div></main></body></html>`);
+  return c.html(`<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Unsubscribed — Proclaim</title><link rel="stylesheet" href="/styles.css"></head><body><main class="wrap" style="max-width:540px;padding:64px 16px;text-align:center"><div class="card"><h1>You're unsubscribed</h1><p>We've removed your email from all Proclaim outbound campaigns permanently. You will not receive further follow-ups.</p><p><a class="btn ghost sm" href="/">Return to Proclaim</a></p></div></main></body></html>`);
 };
 app.get("/unsubscribe/:token", handleUnsub);
 app.post("/unsubscribe/:token", handleUnsub);

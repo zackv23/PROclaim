@@ -1,4 +1,4 @@
-# PROclaim MCP — Automated Outbound Sequences
+# Proclaim — Automated Outbound Sequences
 
 ## Sequence A: Urgent Care & Multi-Provider Practice Owners
 
@@ -11,7 +11,7 @@ Most urgent care and primary care groups track payer denials — usually 8–12%
 
 What never shows up on an 835 remittance is front-end leakage: visits billed at 99213 when the documented MDM or time supports 99214, plus in-clinic nebulizers, rapid tests, splints, and IM injections that were documented in the chart but never made it onto the CMS-1500.
 
-We built **PROclaim MCP** (Medical Context Protocol & Model) so your AI or billing team catches BOTH before submission — and automates X12 835 denial appeals after.
+We built **Proclaim** (Medical Context Protocol & Model) so your AI or billing team catches BOTH before submission — and automates X12 835 denial appeals after.
 
 - Zero upfront cost (3% on denied pre-auths + ⅓ on other denials)
 - Up to **$5,000** in year-end matched protocol credit through Dec 31
@@ -21,7 +21,7 @@ Worth a 2-minute look at what {{practice_name}} could recover this year?
 https://proclaim.zvalos.workers.dev/?utm_source=outbound&utm_campaign=practice_owners#roi
 
 — Zack
-PROclaim MCP | Medical Context Protocol & Model
+Proclaim | Medical Context Protocol & Model
 
 ### Email 2 — Day 3 (Proof & Safety)
 **Subject:** Re: {{practice_name}} — zero black-box coding
@@ -30,7 +30,7 @@ Hi {{first_name}},
 
 Quick follow-up because the #1 question clinicians ask is: *"Will AI over-code us into a Medicare audit?"*
 
-No. PROclaim MCP is deterministic and bidirectional — it flags over-coded visits just as strictly as under-coded ones, and every single flag quotes the exact sentence from the visit note. Nothing ever changes on a claim without clinician or certified coder sign-off.
+No. Proclaim is deterministic and bidirectional — it flags over-coded visits just as strictly as under-coded ones, and every single flag quotes the exact sentence from the visit note. Nothing ever changes on a claim without clinician or certified coder sign-off.
 
 You can run our CMS-1500 scrubber and AMA 2021 E/M model live here: https://proclaim.zvalos.workers.dev/?utm_source=outbound&utm_campaign=practice_owners_f2#live-model
 
@@ -61,7 +61,7 @@ Hi {{first_name}},
 
 If {{company_name}}'s clinicians or agents are generating visit notes, you already know LLMs shouldn't guess CPT codes, Modifier 25 rules, or CMS-1500/UB-04 payer edits.
 
-We launched **PROclaim MCP** — a remote Streamable HTTP MCP server (`POST /mcp`) + deterministic clinical-billing model:
+We launched **Proclaim** — a remote Streamable HTTP MCP server (`POST /mcp`) + deterministic clinical-billing model:
 - `precheck_visit`: AMA 2021 E/M (MDM + time), missed add-ons, Modifier 25 — quotes exact note evidence
 - `scrub_claim`: 29 CMS-1500/837P & UB-04/837I checks + runtime CMS NCCI/MUE loaders
 - `parse_835` & `draft_appeal`: end-to-end remittance parsing and CARC triage
@@ -73,4 +73,4 @@ Protocol spec: https://proclaim.zvalos.workers.dev/protocol.html?utm_source=outb
 Want an API/MCP sandbox key to plug into {{company_name}} this week?
 
 — Zack
-PROclaim MCP — We're not a feature, we're a category.
+Proclaim — We're not a feature, we're a category.
