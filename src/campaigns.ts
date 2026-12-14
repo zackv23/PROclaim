@@ -194,10 +194,10 @@ export function renderTouchEmail(touch: SequenceTouch, ctx: RenderContext) {
     roi_url: track("/#roi"),
     decoder_url: track("/tools/835-decoder"),
     em_url: track("/tools/em-calculator"),
-    protocol_url: track("/protocol.html"),
+    protocol_url: track("/protocol"),
     vertical_url: track(`/for/${verticalSlug}`),
     denials_url: track("/denials"),
-    signup_url: track(`/signup.html?doctors=${docs}`),
+    signup_url: track(`/signup?doctors=${docs}`),
   };
 
   const sub = (tpl: string) => tpl.replace(/\{\{(\w+)\}\}/g, (_, k) => vars[k] ?? "");

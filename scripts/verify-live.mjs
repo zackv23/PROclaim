@@ -60,9 +60,9 @@ await check("POST /api/demo/precheck (live E/M + add-on model)", async () => {
   const j = await r.json();
   return r.status === 200 && j.result?.supported_em === "99214" && j.result?.flags?.some((f) => f.code === "94640");
 });
-await check("GET /denials + /denials/carc-197 + /for/urgent-care + /tools/835-decoder + /growth.html + /campaigns.html + /clients.html + /billing.html", async () => {
-  const urls = ["/denials", "/denials/carc-197", "/for/urgent-care", "/for/ai-ehr-builders", "/tools/835-decoder", "/tools/em-calculator", "/growth.html", "/campaigns.html", "/clients.html", "/billing.html"];
-  const rs = await Promise.all(urls.map((u) => fetch(base + u)));
+await check("GET /denials + /denials/carc-197 + /for/urgent-care + /tools/835-decoder + /growth + /campaigns + /clients + /billing", async () => {
+  const urls = ["/denials", "/denials/carc-197", "/for/urgent-care", "/for/ai-ehr-builders", "/tools/835-decoder", "/tools/em-calculator", "/growth", "/campaigns", "/clients", "/billing"];
+  const rs = await Promise.all(urls.map((u) => fetch(base + u, { redirect: "manual" })));
   return rs.every((r) => r.status === 200);
 });
 await check("POST /api/demo/parse835 (live 835 decoder + appeal preview)", async () => {

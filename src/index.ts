@@ -479,12 +479,12 @@ app.post("/api/auth/logout", async (c: C) => {
 app.get("/api/auth/providers", (c: C) =>
   c.json({ password: true, google: !!(c.env.GOOGLE_CLIENT_ID && c.env.GOOGLE_CLIENT_SECRET) }));
 
-const safeNext = (v: string | undefined, fallback = "/dashboard.html") =>
+const safeNext = (v: string | undefined, fallback = "/dashboard") =>
   v && /^\/(?!\/)/.test(v) ? v : fallback;
 
 app.get("/api/auth/google", async (c: C) => {
   if (!c.env.GOOGLE_CLIENT_ID || !c.env.GOOGLE_CLIENT_SECRET) {
-    return c.redirect("/login.html?error=" + encodeURIComponent("Google sign-in is not configured on this server."));
+    return c.redirect("/login?error=" + encodeURIComponent("Google sign-in is not configured on this server."));
   }
   const state = randomHex(24);
   const verifier = base64Url(crypto.getRandomValues(new Uint8Array(32)));
@@ -512,7 +512,7 @@ app.get("/api/auth/google", async (c: C) => {
 });
 
 app.get("/api/auth/google/callback", async (c: C) => {
-  const fail = (msg: string) => c.redirect("/login.html?error=" + encodeURIComponent(msg));
+  const fail = (msg: string) => c.redirect("/login?error=" + encodeURIComponent(msg));
   if (!c.env.GOOGLE_CLIENT_ID || !c.env.GOOGLE_CLIENT_SECRET) return fail("Google sign-in is not configured.");
   const errParam = c.req.query("error");
   if (errParam) return fail(errParam === "access_denied" ? "Google sign-in was cancelled." : `Google sign-in failed (${errParam}).`);
@@ -591,7 +591,7 @@ app.get("/api/auth/google/callback", async (c: C) => {
   await c.env.DB.batch(gStmts);
   await startSession(c, userId);
   await audit(c, practiceId, userId, "signup_google", referrer ? `referred_by ${referrer.id}` : undefined);
-  return c.redirect("/hipaa.html");
+  return c.redirect("/hipaa");
 });
 
 app.use("/api/me", requireAuth); app.use("/api/account", requireAuth); app.use("/api/settings", requireAuth); app.use("/api/settings/*", requireAuth); app.use("/api/growth/*", requireAuth); app.use("/api/campaigns", requireAuth); app.use("/api/campaigns/*", requireAuth); app.use("/api/icp/*", requireAuth); app.use("/api/hipaa", requireAuth);
@@ -1137,8 +1137,8 @@ app.post("/api/billing/setup-payment", async (c: C) => {
     customer: customerId,
     "payment_method_types[0]": "card",
     "payment_method_types[1]": "us_bank_account",
-    success_url: `${origin}/billing.html?setup=1`,
-    cancel_url: `${origin}/billing.html?setup=0`,
+    success_url: `${origin}/billing?setup=1`,
+    cancel_url: `${origin}/billing?setup=0`,
     "metadata[practice_id]": p.id,
     "metadata[kind]": "payment_method_setup",
   });
@@ -1175,8 +1175,8 @@ app.post("/api/billing/checkout", async (c: C) => {
   const params: Record<string, string> = {
     mode: kind === "enterprise_monthly" ? "subscription" : "payment",
     customer: customerId,
-    success_url: `${origin}/billing.html?paid=1&kind=${kind}`,
-    cancel_url: `${origin}/billing.html?paid=0`,
+    success_url: `${origin}/billing?paid=1&kind=${kind}`,
+    cancel_url: `${origin}/billing?paid=0`,
     "line_items[0][quantity]": "1",
     "metadata[practice_id]": p.id,
     "metadata[kind]": kind,
@@ -1211,7 +1211,7 @@ app.post("/api/billing/portal", async (c: C) => {
   const origin = new URL(c.req.url).origin;
   const res = await stripePost(c.env, "/billing_portal/sessions", {
     customer: customerId,
-    return_url: `${origin}/billing.html`,
+    return_url: `${origin}/billing`,
   });
   if (!res.ok || !res.data?.url) return c.json({ error: res.data?.error?.message || "Could not open Stripe Billing Portal" }, 502);
   return c.json({ ok: true, portal_url: res.data.url });
