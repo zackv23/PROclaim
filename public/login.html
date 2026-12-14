@@ -13,11 +13,11 @@ Continue with Google</a>
 <label>Password<input name="password" type="password" autocomplete="current-password" required></label>
 <div class="msg err" id="m" hidden role="alert"></div>
 <button class="btn">Log in</button></form>
-<p>New here? <a href="/signup.html">Create a new account</a></p></div></main>
+<p>New here? <a href="/signup">Create a new account</a></p></div></main>
 <script src="/app.js"></script><script>
-nav(null,"/login.html");
+nav(null,"/login");
 const qs=new URLSearchParams(location.search);
 if(qs.get("error"))show(m,qs.get("error"));
-api("/api/auth/providers").then(p=>{if(p.google){gwrap.hidden=false;gbtn.href="/api/auth/google?next="+encodeURIComponent(nextPath("/dashboard.html"));}}).catch(()=>{});
-f.onsubmit=async e=>{e.preventDefault();try{await api("/api/auth/login",{method:"POST",body:Object.fromEntries(new FormData(f))});location.href=nextPath("/dashboard.html")}catch(x){show(m,x.message)}};
+api("/api/auth/providers").then(p=>{if(p.google){gwrap.hidden=false;gbtn.href="/api/auth/google?next="+encodeURIComponent(nextPath("/dashboard"));}}).catch(()=>{});
+f.onsubmit=async e=>{e.preventDefault();try{await api("/api/auth/login",{method:"POST",body:Object.fromEntries(new FormData(f))});location.href=nextPath("/dashboard")}catch(x){show(m,x.message)}};
 </script></body></html>

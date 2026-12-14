@@ -8,8 +8,8 @@
 
 <h2 id="connect" style="margin-top:28px">1. Connect via MCP</h2>
 <ol>
-<li><a href="/signup.html">Create an account</a> and sign the <a href="/hipaa.html">HIPAA release</a> (required before any claim data flows).</li>
-<li>On <a href="/integrations.html#mcp">Integrations &amp; AI</a>, create an MCP token. It is shown once.</li>
+<li><a href="/signup">Create an account</a> and sign the <a href="/hipaa">HIPAA release</a> (required before any claim data flows).</li>
+<li>On <a href="/integrations#mcp">Integrations &amp; AI</a>, create an MCP token. It is shown once.</li>
 <li>Add the server to your client:</li>
 </ol>
 <pre id="cmd">claude mcp add --transport http proclaim <span class="origin"></span>/mcp --header "Authorization: Bearer &lt;your token&gt;"</pre>
@@ -34,14 +34,14 @@
 <li><strong>Pre-submission Model:</strong> <code>POST <span class="origin"></span>/api/precheck</code> (authenticated, HIPAA-signed, stateless) — batch E/M + add-on + Modifier 25 verification.</li>
 <li><strong>Claim Scrubber:</strong> <code>POST <span class="origin"></span>/api/claimcheck</code> (authenticated, HIPAA-signed, stateless) — batch CMS-1500 / UB-04 + medical necessity + optional visit note check.</li>
 <li><strong>Push Ingest:</strong> <code>POST <span class="origin"></span>/api/ingest</code> with header <code>X-Ingest-Key</code> and raw X12 835 body or JSON <code>{"claims":[{"claim_id","carc","denied"}]}</code>.</li>
-<li><strong>Manual Upload:</strong> Upload X12 835 or CSV on <a href="/upload.html">Upload denials</a>.</li>
+<li><strong>Manual Upload:</strong> Upload X12 835 or CSV on <a href="/upload">Upload denials</a>.</li>
 </ul>
 
 <h2 id="status" style="margin-top:28px">4. Live Health</h2>
 <pre id="health">Checking…</pre>
-<p><a class="btn" href="/signup.html">Get access</a> <a class="btn ghost" href="/integrations.html#mcp">Connect via MCP</a> <a class="btn ghost" href="/#live-model">Try Live Model</a></p>
+<p><a class="btn" href="/signup">Get access</a> <a class="btn ghost" href="/integrations#mcp">Connect via MCP</a> <a class="btn ghost" href="/#live-model">Try Live Model</a></p>
 </main><script src="/app.js"></script><script>
-(async()=>{const u=await me({required:false});nav(u&&u.user,"/protocol.html");
+(async()=>{const u=await me({required:false});nav(u&&u.user,"/protocol");
 document.querySelectorAll(".origin").forEach(e=>e.textContent=location.origin);
 try{const h=await api("/api/health");health.textContent=JSON.stringify(h,null,2)}catch(x){health.textContent="Unavailable: "+x.message}})();
 </script></body></html>

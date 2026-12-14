@@ -13,7 +13,7 @@
 <div class="card"><div class="row"><input id="tname" placeholder="Name, e.g. Claude" style="max-width:260px"><button class="btn" id="mk">Create token</button></div>
 <div id="tokout" hidden style="margin-top:12px"></div><div class="tbl"><table><thead><tr><th>Name</th><th>Prefix</th><th>Last used</th><th></th></tr></thead><tbody id="toks"></tbody></table></div></div>
 </main><script src="/app.js"></script><script>
-(async()=>{const u=await me();if(!u)return;nav(u.user,"/integrations.html");
+(async()=>{const u=await me();if(!u)return;nav(u.user,"/integrations");
 const o=await api("/api/connection-options");sys.innerHTML=o.systems.map(s=>`<option>${esc(s)}</option>`).join("");cat.innerHTML=o.categories.map(s=>`<option>${esc(s)}</option>`).join("");
 function panel(r){created.hidden=false;created.innerHTML=`<h3>Send this link to your system admin or biller</h3><pre>${esc(r.connect_url)}</pre>
 <h3>Integration credentials (shown once)</h3><p>For systems that can push data automatically:</p><pre>POST ${esc(r.ingest_url)}\nX-Ingest-Key: ${esc(r.ingest_key)}\nBody: raw X12 835 text, or JSON {"claims":[{"claim_id","carc","denied"}]}</pre>`}

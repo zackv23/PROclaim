@@ -15,7 +15,7 @@
   <h1 style="margin:0">Ideal Client DB (WHO · WHERE · HOW) &amp; Sales Engine</h1>
   <div class="row">
     <a class="btn ghost sm" href="/api/icp/export.csv">Export Enriched CSV</a>
-    <a class="btn sm" href="/campaigns.html">7-Touch Email Campaigns →</a>
+    <a class="btn sm" href="/campaigns">7-Touch Email Campaigns →</a>
   </div>
 </div>
 <p style="color:var(--muted);margin-bottom:20px">Nationwide 50-state licensed US medical practice database sourced from the official CMS NPPES Registry, scored for PROclaim MCP fit, gap-analyzed across <strong>WHO / WHERE / HOW</strong>, and wired straight into automated 7-touch email &amp; call/LinkedIn sales.</p>
@@ -112,7 +112,7 @@ let currentNpi = null, cache = [];
 (async () => {
   const u = await me();
   if (!u) return;
-  nav(u.user, "/clients.html");
+  nav(u.user, "/clients");
 
   async function loadSummary() {
     const s = await api("/api/icp/summary");
@@ -140,7 +140,7 @@ let currentNpi = null, cache = [];
     const sel = document.getElementById("e-camp");
     sel.innerHTML = c.campaigns.length
       ? c.campaigns.map((x) => `<option value="${esc(x.id)}">${esc(x.name)} (${esc(x.status)})</option>`).join("")
-      : `<option value="">Create a campaign on /campaigns.html first</option>`;
+      : `<option value="">Create a campaign on /campaigns first</option>`;
   }
 
   async function loadClients() {

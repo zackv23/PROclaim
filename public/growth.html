@@ -61,8 +61,8 @@
 <div class="card">
   <h3>Live SEO, Viral Tools &amp; Agent Discovery Assets</h3>
   <div class="row" style="gap:8px">
-    <a class="btn sm" href="/clients.html">Ideal Client DB (50 States) →</a>
-    <a class="btn sm" href="/campaigns.html">Nationwide 7-Touch Email Campaigns →</a>
+    <a class="btn sm" href="/clients">Ideal Client DB (50 States) →</a>
+    <a class="btn sm" href="/campaigns">Nationwide 7-Touch Email Campaigns →</a>
     <a class="btn ghost sm" href="/tools/835-decoder" target="_blank">Free X12 835 Decoder</a>
     <a class="btn ghost sm" href="/tools/em-calculator" target="_blank">Free AMA 2021 E/M Auditor</a>
     <a class="btn ghost sm" href="/denials" target="_blank">12 CARC Denial Playbooks</a>
@@ -81,7 +81,7 @@
 (async () => {
   const u = await me();
   if (!u) return;
-  nav(u.user, "/growth.html");
+  nav(u.user, "/growth");
   const g = await api("/api/growth/summary");
 
   refbar.textContent = `Referral engine active: ${g.referral.referrals_count} referral(s) · ${money(g.referral.referral_credit_cents)} earned in bonus protocol credit.`;
@@ -98,7 +98,7 @@
 
   copyref.onclick = async () => {
     try { await navigator.clipboard.writeText(g.referral.url); copyref.textContent = "Copied!"; setTimeout(() => copyref.textContent = "Copy referral link", 1500); } catch {}
-    api("/api/events", { method: "POST", body: { event: "referral_copy", page: "/growth.html" } }).catch(() => {});
+    api("/api/events", { method: "POST", body: { event: "referral_copy", page: "/growth" } }).catch(() => {});
   };
   document.querySelectorAll("[data-copy]").forEach((b) => {
     b.onclick = async () => {
@@ -107,9 +107,11 @@
   });
 
   kpis.innerHTML = [
+    ["Human page views", g.traffic?.human_page_views ?? 0],
+    ["Unique visitors", g.traffic?.unique_humans ?? 0],
+    ["AI & bot crawls", g.traffic?.bot_and_ai_hits ?? 0],
     ["Leads captured", g.funnel.total_leads],
     ["Lead pipeline / yr", money(g.funnel.pipeline_recoverable_cents)],
-    ["SEO & tool pages", g.seo_pages.carc_guides + g.seo_pages.vertical_pages + g.seo_pages.free_tools],
     ["Referrals earned", money(g.referral.referral_credit_cents)],
   ].map(([l, v]) => `<div class="card kpi"><div class="n">${esc(v)}</div><div class="l">${esc(l)}</div></div>`).join("");
 

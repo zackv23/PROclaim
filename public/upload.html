@@ -3,7 +3,7 @@
 <header class="top"><div class="wrap" id="nav"></div></header>
 <main class="wrap" style="max-width:820px;padding-top:24px;padding-bottom:40px">
 <h1>Upload denials</h1>
-<div class="msg err" id="gate" hidden>Sign the <a href="/hipaa.html">HIPAA release form</a> before uploading.</div>
+<div class="msg err" id="gate" hidden>Sign the <a href="/hipaa">HIPAA release form</a> before uploading.</div>
 <div class="drop" id="drop"><p><strong>Drop files here</strong> or choose them</p>
 <p style="color:var(--muted)">X12 835 remittance (.edi, .835, .txt) · CSV (claim_id, carc, denied) · PDF/image denial letters · max 25 MB</p>
 <input type="file" id="file" multiple style="max-width:320px"></div>
@@ -13,7 +13,7 @@
 <label>Payer ICN (optional)<input name="payer_icn"></label><div class="msg" id="m1" hidden role="status"></div><button class="btn">Add denial</button></form>
 <h2 style="margin-top:28px">Uploaded files</h2><div class="card tbl"><table><thead><tr><th>File</th><th>Type</th><th>Claims</th><th>When</th><th></th></tr></thead><tbody id="files"></tbody></table></div>
 </main><script src="/app.js"></script><script>
-(async()=>{const u=await me();if(!u)return;nav(u.user,"/upload.html");if(!u.hipaa_signed)gate.hidden=false;
+(async()=>{const u=await me();if(!u)return;nav(u.user,"/upload");if(!u.hipaa_signed)gate.hidden=false;
 async function list(){const r=await api("/api/files");files.innerHTML=r.files.map(f=>`<tr><td>${esc(f.filename)}</td><td>${esc(f.kind)}</td><td>${f.claims_imported}</td><td>${esc(f.created_at)}</td><td><a href="/api/files/${esc(f.id)}/download">Download</a></td></tr>`).join("")}
 async function send(fl){for(const file of fl){const fd=new FormData();fd.append("file",file);const p=document.createElement("div");out.prepend(p);
  try{const r=await api("/api/uploads",{method:"POST",body:fd});p.className="msg ok";p.textContent=`${file.name}: ${r.kind==="document"?"stored":"imported "+r.claims_imported+" denial(s), "+money(r.denied_cents)+" at risk"}`}

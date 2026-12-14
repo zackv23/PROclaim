@@ -109,7 +109,7 @@ let selectedId = null;
 (async () => {
   const u = await me();
   if (!u) return;
-  nav(u.user, "/campaigns.html");
+  nav(u.user, "/campaigns");
   cf.reply_to.value = u.user.email;
   document.getElementById("t-to").value = u.user.email;
 

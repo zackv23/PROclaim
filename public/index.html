@@ -1088,7 +1088,7 @@ function track(event, detail = "") {
   fetch("/api/events", {
     method: "POST",
     headers: { "content-type": "application/json" },
-    body: JSON.stringify({ event, page: location.pathname, detail, utm_source: UTM.utm_source, utm_campaign: UTM.utm_campaign }),
+    body: JSON.stringify({ event, page: (location.pathname || "/").replace(/\.html$/, "") || "/", detail, referrer: document.referrer || "", utm_source: UTM.utm_source, utm_campaign: UTM.utm_campaign }),
     keepalive: true
   }).catch(() => {});
 }

@@ -15,9 +15,9 @@
 <div class="msg err" id="m" hidden role="alert"></div>
 <button class="btn">Sign and submit</button></form></main>
 <script src="/app.js"></script><script>
-(async()=>{const u=await me();if(!u)return;nav(u.user,"/hipaa.html");
+(async()=>{const u=await me();if(!u)return;nav(u.user,"/hipaa");
 const h=await api("/api/hipaa");text.textContent=h.text;f.entity_name.value=h.entity_name;
 if(h.signed){signed.hidden=false;signed.textContent=`Signed by ${h.signed.signer_name} (${h.signed.signer_title}) on ${h.signed.signed_at} UTC — version ${h.signed.form_version}.`}
 f.onsubmit=async e=>{e.preventDefault();const d=Object.fromEntries(new FormData(f));d.agree=f.agree.checked;
- try{await api("/api/hipaa",{method:"POST",body:d});location.href="/dashboard.html"}catch(x){show(m,x.message)}}})();
+ try{await api("/api/hipaa",{method:"POST",body:d});location.href="/dashboard"}catch(x){show(m,x.message)}}})();
 </script></body></html>

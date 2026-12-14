@@ -26,14 +26,14 @@ await check("GET /og-card.jpg (200 image)", async () => {
   const r = await fetch(base + "/og-card.jpg");
   return r.status === 200 && (r.headers.get("content-type") || "").startsWith("image/");
 });
-await check("GET /robots.txt + /sitemap.xml + /llms.txt + /.well-known/mcp.json (CORS)", async () => {
-  const [rb, sm, lm, mc] = await Promise.all([
+await check("GET /robots.txt + /sitemap.xml + /llms.txt + /llms-full.txt + /.well-known/mcp.json (CORS)", async () => {
+  const [rb, sm, lm, lmf, mc] = await Promise.all([
     fetch(base + "/robots.txt"), fetch(base + "/sitemap.xml"),
-    fetch(base + "/llms.txt"), fetch(base + "/.well-known/mcp.json"),
+    fetch(base + "/llms.txt"), fetch(base + "/llms-full.txt"), fetch(base + "/.well-known/mcp.json"),
   ]);
-  const mj = await mc.json();
-  return rb.status === 200 && sm.status === 200 && lm.status === 200 && mc.status === 200 &&
-    mc.headers.get("access-control-allow-origin") === "*" && mj.tools?.length === 10;
+  const [mj, lmft] = await Promise.all([mc.json(), lmf.text()]);
+  return rb.status === 200 && sm.status === 200 && lm.status === 200 && lmf.status === 200 && /CARC 197/.test(lmft) &&
+    mc.status === 200 && mc.headers.get("access-control-allow-origin") === "*" && mj.tools?.length === 10;
 });
 await check("GET /api/health (ok + DB + 10 tools + encryption + live Stripe + Google OAuth + Resend + headers)", async () => {
   const r = await fetch(base + "/api/health");

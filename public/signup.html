@@ -17,7 +17,7 @@ Continue with Google</a>
 <label>Password (12+ characters)<input name="password" type="password" minlength="12" autocomplete="new-password" required></label>
 <div class="msg err" id="m" hidden role="alert"></div>
 <button class="btn">Create account</button></form>
-<p>Already have an account? <a href="/login.html">Log in</a></p></div></main>
+<p>Already have an account? <a href="/login">Log in</a></p></div></main>
 <script src="/app.js"></script><script>
 nav(null,"");
 const f=document.getElementById("f"),amt=document.getElementById("amt"),refExtra=document.getElementById("ref-extra"),gbtn=document.getElementById("gbtn"),gwrap=document.getElementById("gwrap");
@@ -33,5 +33,5 @@ syncBonus();
 f.doctor_count.oninput=syncBonus;
 api("/api/auth/providers").then(p=>{if(p.google)gwrap.hidden=false;}).catch(()=>{});
 f.onsubmit=async e=>{e.preventDefault();const d=Object.fromEntries(new FormData(f));if(refCode)d.ref=refCode;
- try{await api("/api/auth/signup",{method:"POST",body:d});location.href="/hipaa.html"}catch(x){show(document.getElementById("m"),x.message)}};
+ try{await api("/api/auth/signup",{method:"POST",body:d});location.href="/hipaa"}catch(x){show(document.getElementById("m"),x.message)}};
 </script></body></html>

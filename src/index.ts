@@ -120,11 +120,18 @@ app.get("/api/health", async (c: C) => {
 // ---------- SEO, AEO & AI agent discovery ----------
 app.get("/robots.txt", (c) => {
   const origin = new URL(c.req.url).origin;
-  return c.text(`User-agent: *\nAllow: /\nDisallow: /api/\nDisallow: /connect/\nSitemap: ${origin}/sitemap.xml\n`);
+  return c.text(
+    `User-agent: *\nAllow: /\nDisallow: /api/\nDisallow: /connect/\n\n` +
+    `User-agent: GPTBot\nAllow: /\n\nUser-agent: OAI-SearchBot\nAllow: /\n\n` +
+    `User-agent: ClaudeBot\nAllow: /\n\nUser-agent: PerplexityBot\nAllow: /\n\n` +
+    `Sitemap: ${origin}/sitemap.xml\n# LLMs Index: ${origin}/llms.txt\n# LLMs Full: ${origin}/llms-full.txt\n`
+  );
 });
 
 app.get("/sitemap.xml", (c) => {
+  logServerVisit(c, "ai_discovery", "/sitemap.xml", false);
   const origin = new URL(c.req.url).origin;
+  const lastmod = new Date().toISOString().slice(0, 10);
   const urls = [
     "/", "/protocol", "/denials", "/tools/835-decoder", "/tools/em-calculator",
     ...VERTICAL_PAGES.map((v) => `/for/${v.slug}`),
@@ -132,26 +139,56 @@ app.get("/sitemap.xml", (c) => {
     "/signup", "/login",
   ];
   const xml = `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${urls
-    .map((u) => `  <url><loc>${origin}${u}</loc><changefreq>weekly</changefreq><priority>${u === "/" ? "1.0" : u.startsWith("/for/") || u.startsWith("/tools/") ? "0.9" : "0.8"}</priority></url>`)
+    .map((u) => `  <url><loc>${origin}${u}</loc><lastmod>${lastmod}</lastmod><changefreq>weekly</changefreq><priority>${u === "/" ? "1.0" : u.startsWith("/for/") || u.startsWith("/tools/") ? "0.9" : "0.8"}</priority></url>`)
     .join("\n")}\n</urlset>\n`;
   return c.body(xml, 200, { "content-type": "application/xml; charset=utf-8" });
 });
 
 // ---------- programmatic SEO, vertical ICP pages & viral free tools ----------
-app.get("/denials", (c) => c.html(renderDenialsIndex(new URL(c.req.url).origin)));
+function logServerVisit(c: C, event: "ai_discovery" | "bot_crawl", page: string, onlyIfBot = false) {
+  const ua = c.req.header("user-agent") ?? "";
+  const { isBot, family } = classifyUa(ua);
+  if (onlyIfBot && !isBot) return;
+  // Skip our own smoke-test & uptime probes so discovery metrics reflect external traffic
+  if (/^node$/i.test(ua.trim()) || /undici/i.test(ua)) return;
+  const ipAddr = c.req.header("cf-connecting-ip") ?? c.req.header("x-forwarded-for")?.split(",")[0]?.trim() ?? "edge";
+  const day = new Date().toISOString().slice(0, 10);
+  const rawRef = c.req.header("referer") ?? "";
+  let refHost = "";
+  try {
+    if (rawRef) {
+      const u = new URL(rawRef);
+      if (u.origin !== new URL(c.req.url).origin) refHost = u.hostname.slice(0, 100);
+    }
+  } catch {}
+  const country = (c.req.header("cf-ipcountry") ?? "").slice(0, 4) || null;
+  const task = sha256Hex(`${ipAddr}|${ua}|${day}`).then((h) =>
+    c.env.DB.prepare(
+      "INSERT INTO funnel_events (event,page,detail,visitor_hash,referrer,country,is_bot,ua_family) VALUES (?,?,?,?,?,?,?,?)"
+    ).bind(event, page.slice(0, 120), family, h.slice(0, 16), refHost || null, country, isBot, family).run()
+  ).catch(() => {});
+  try { c.executionCtx.waitUntil(task); } catch {}
+}
+
+app.get("/denials", (c) => { logServerVisit(c, "bot_crawl", "/denials", true); return c.html(renderDenialsIndex(new URL(c.req.url).origin)); });
 app.get("/denials/:slug", (c) => {
   const g = CARC_GUIDES.find((x) => x.slug === c.req.param("slug"));
-  return g ? c.html(renderCarcGuide(g, new URL(c.req.url).origin)) : c.notFound();
+  if (!g) return c.notFound();
+  logServerVisit(c, "bot_crawl", `/denials/${g.slug}`, true);
+  return c.html(renderCarcGuide(g, new URL(c.req.url).origin));
 });
 app.get("/for/:slug", (c) => {
   const v = VERTICAL_PAGES.find((x) => x.slug === c.req.param("slug"));
-  return v ? c.html(renderVerticalPage(v, new URL(c.req.url).origin)) : c.notFound();
+  if (!v) return c.notFound();
+  logServerVisit(c, "bot_crawl", `/for/${v.slug}`, true);
+  return c.html(renderVerticalPage(v, new URL(c.req.url).origin));
 });
-app.get("/tools/835-decoder", (c) => c.html(render835DecoderPage(new URL(c.req.url).origin)));
-app.get("/tools/em-calculator", (c) => c.html(renderEmCalculatorPage(new URL(c.req.url).origin)));
+app.get("/tools/835-decoder", (c) => { logServerVisit(c, "bot_crawl", "/tools/835-decoder", true); return c.html(render835DecoderPage(new URL(c.req.url).origin)); });
+app.get("/tools/em-calculator", (c) => { logServerVisit(c, "bot_crawl", "/tools/em-calculator", true); return c.html(renderEmCalculatorPage(new URL(c.req.url).origin)); });
 
 app.get("/llms.txt", (c) => {
   c.header("Access-Control-Allow-Origin", "*");
+  logServerVisit(c, "ai_discovery", "/llms.txt", false);
   const origin = new URL(c.req.url).origin;
   return c.text(
     `# PROclaim MCP — Medical Context Protocol & Model\n\n` +
@@ -175,12 +212,42 @@ app.get("/llms.txt", (c) => {
     `## Benchmark\n` +
     `- 100% exact match, 100% precision, 100% recall on 1,000 main + 1,000 held-out synthetic claims.\n\n` +
     `## Pricing\n` +
-    `- 3% on denied pre-authorization claims (CARC 15/197/198) + 1/3 on all other denied claims. Year-end matching credit up to $5,000 through ${BONUS_DEADLINE}.\n`
+    `- 3% on denied pre-authorization claims (CARC 15/197/198) + 1/3 on all other denied claims. Year-end matching credit up to $5,000 through ${BONUS_DEADLINE}.\n` +
+    `- Optional upgrades: Priority EHR & MCP Onboarding ($499 one-time) · Enterprise Protocol Plan ($299/mo).\n` +
+    `- Full reference: ${origin}/llms-full.txt\n`
+  );
+});
+
+app.get("/llms-full.txt", (c) => {
+  c.header("Access-Control-Allow-Origin", "*");
+  logServerVisit(c, "ai_discovery", "/llms-full.txt", false);
+  const origin = new URL(c.req.url).origin;
+  const carcDocs = CARC_GUIDES.map((g) =>
+    `### CARC ${g.code} — ${g.title} (${origin}/denials/${g.slug})\n` +
+    `Category: ${g.category} · Fee/Impact: ${g.rate} · MCP Tool: ${g.mcpTool} · Rule: ${g.proclaimRule}\n` +
+    `Summary: ${g.summary}\nPrevention: ${g.prevention}\n` +
+    `Appeal Steps:\n${g.appealSteps.map((s, i) => `${i + 1}. ${s}`).join("\n")}\n`
+  ).join("\n");
+  const verticalDocs = VERTICAL_PAGES.map((v) =>
+    `### ${v.badge} (${origin}/for/${v.slug})\n${v.headline}\n${v.subhead}\nProof: ${v.proofStat} — ${v.proofLabel}\n`
+  ).join("\n");
+  return c.text(
+    `# PROclaim MCP — Complete Medical Context Protocol & Model Reference\n\n` +
+    `> We're not a feature, we're a category. Deterministic Streamable HTTP MCP server + clinical-to-claim verification model.\n\n` +
+    `## Connect Any AI Agent in 1 Command\n` +
+    `claude mcp add --transport http proclaim ${origin}/mcp --header "Authorization: Bearer dop_<token>"\n\n` +
+    `## Pricing (Canonical Stripe Plans)\n` +
+    `- Base Success Fee: $0 upfront · 3% on denied pre-auths (CARC 15/197/198) + 1/3 on all other denials · up to $5,000 year-end matching credit through ${BONUS_DEADLINE}\n` +
+    `- Priority EHR & MCP Onboarding: $499 one-time\n` +
+    `- Enterprise Protocol Plan: $299/month\n\n` +
+    `## Vertical Solutions\n\n${verticalDocs}\n` +
+    `## CARC Denial Code Playbooks (12 Highest-Cost Denials)\n\n${carcDocs}`
   );
 });
 
 app.get("/.well-known/mcp.json", (c) => {
   c.header("Access-Control-Allow-Origin", "*");
+  logServerVisit(c, "ai_discovery", "/.well-known/mcp.json", false);
   const origin = new URL(c.req.url).origin;
   return c.json({
     name: "PROclaim MCP",
@@ -550,12 +617,13 @@ app.get("/api/growth/summary", async (c: C) => {
     refCode = randomHex(4);
     await c.env.DB.prepare("UPDATE practices SET ref_code=? WHERE id=?").bind(refCode, p.id).run();
   }
-  const [refs, leads, recentLeads, events, utms] = await Promise.all([
+  const [refs, leads, recentLeads, events, utms, traffic] = await Promise.all([
     c.env.DB.prepare("SELECT COUNT(*) n, COALESCE(SUM(bonus_cents),0) cents FROM referrals WHERE referrer_practice_id=?").bind(p.id).first<any>(),
     c.env.DB.prepare("SELECT COUNT(*) n, COALESCE(SUM(est_recoverable_cents),0) pipeline_cents FROM leads").first<any>(),
     c.env.DB.prepare("SELECT email, practice_name, doctor_count, specialty, est_recoverable_cents, bonus_cents, utm_source, utm_campaign, created_at FROM leads ORDER BY created_at DESC LIMIT 20").all<any>(),
     c.env.DB.prepare("SELECT event, COUNT(*) n FROM funnel_events GROUP BY event ORDER BY n DESC").all<any>(),
-    c.env.DB.prepare("SELECT COALESCE(NULLIF(utm_source,''),'direct') src, COUNT(*) n FROM funnel_events GROUP BY src ORDER BY n DESC LIMIT 12").all<any>(),
+    c.env.DB.prepare("SELECT COALESCE(NULLIF(referrer,''),NULLIF(utm_source,''),'direct') src, COUNT(*) n FROM funnel_events GROUP BY src ORDER BY n DESC LIMIT 12").all<any>(),
+    c.env.DB.prepare("SELECT SUM(CASE WHEN event='page_view' AND COALESCE(is_bot,0)=0 THEN 1 ELSE 0 END) human_views, COUNT(DISTINCT CASE WHEN COALESCE(is_bot,0)=0 THEN visitor_hash END) unique_humans, SUM(CASE WHEN event IN ('ai_discovery','bot_crawl') OR COALESCE(is_bot,0)=1 THEN 1 ELSE 0 END) bot_hits FROM funnel_events").first<any>(),
   ]);
   const origin = new URL(c.req.url).origin;
   return c.json({
@@ -565,6 +633,11 @@ app.get("/api/growth/summary", async (c: C) => {
       signup_url: `${origin}/signup?ref=${refCode}`,
       referrals_count: refs?.n ?? 0,
       referral_credit_cents: refs?.cents ?? 0,
+    },
+    traffic: {
+      human_page_views: traffic?.human_views ?? 0,
+      unique_humans: traffic?.unique_humans ?? 0,
+      bot_and_ai_hits: traffic?.bot_hits ?? 0,
     },
     funnel: {
       total_leads: leads?.n ?? 0,

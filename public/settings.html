@@ -75,8 +75,8 @@
     <div class="msg" id="pwm" hidden role="status"></div>
     <div class="row">
       <button class="btn" id="pwbtn">Update password</button>
-      <a class="btn ghost" href="/integrations.html#mcp">Manage MCP tokens</a>
-      <a class="btn ghost" href="/account.html">Account &amp; deletion</a>
+      <a class="btn ghost" href="/integrations#mcp">Manage MCP tokens</a>
+      <a class="btn ghost" href="/account">Account &amp; deletion</a>
     </div>
   </form>
 </div>
@@ -88,7 +88,7 @@ const bonusLabel = (n) => n >= 3 ? "$5,000" : n === 2 ? "$2,500" : "$1,000";
 (async () => {
   const u = await me();
   if (!u) return;
-  nav(u.user, "/settings.html");
+  nav(u.user, "/settings");
   const s = await api("/api/settings");
 
   pf.name.value = s.user.name || "";
@@ -132,7 +132,7 @@ const bonusLabel = (n) => n >= 3 ? "$5,000" : n === 2 ? "$2,500" : "$1,000";
       });
       show(pm, `Saved. Protocol credit tier: ${money(r.bonus_cents)}.`, "ok");
       const fresh = await me({ required: false });
-      if (fresh) nav(fresh.user, "/settings.html");
+      if (fresh) nav(fresh.user, "/settings");
     } catch (x) { show(pm, x.message, "err"); }
   };
 
