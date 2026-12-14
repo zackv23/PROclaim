@@ -258,9 +258,28 @@ app.post("/api/leads", async (c: C) => {
     doctor_count: doctors,
     est_recoverable_cents: estRecoverableCents,
     bonus_cents: bonusCents,
-    signup_url: `/signup.html?doctors=${doctors}&email=${encodeURIComponent(email)}`,
+    signup_url: `/signup?doctors=${doctors}&email=${encodeURIComponent(email)}`,
   });
 });
+
+const BOT_UA_RE = /(bot|crawl|spider|slurp|headlesschrome|lighthouse|pingdom|uptime|curl\/|wget\/|python-requests|node-fetch|undici|gptbot|claudebot|anthropic|perplexitybot|oai-searchbot|bytespider|ahrefs|semrush)/i;
+function classifyUa(ua: string) {
+  const s = ua || "";
+  const isBot = BOT_UA_RE.test(s) ? 1 : 0;
+  let family = "other";
+  if (/gptbot|oai-searchbot/i.test(s)) family = "openai-bot";
+  else if (/claudebot|anthropic/i.test(s)) family = "anthropic-bot";
+  else if (/perplexitybot/i.test(s)) family = "perplexity-bot";
+  else if (/googlebot/i.test(s)) family = "googlebot";
+  else if (/bingbot/i.test(s)) family = "bingbot";
+  else if (/headlesschrome/i.test(s)) family = "headless-chrome";
+  else if (isBot) family = "bot";
+  else if (/edg\//i.test(s)) family = "edge";
+  else if (/chrome\//i.test(s)) family = "chrome";
+  else if (/safari\//i.test(s) && !/chrome/i.test(s)) family = "safari";
+  else if (/firefox\//i.test(s)) family = "firefox";
+  return { isBot, family };
+}
 
 const ALLOWED_EVENTS = new Set([
   "page_view", "mcp_copy", "demo_precheck", "demo_scrub", "demo_835", "roi_calculated",
@@ -272,14 +291,33 @@ app.post("/api/events", async (c: C) => {
   const b = await c.req.json<any>().catch(() => ({}));
   const ev = String(b.event ?? "").trim();
   if (!ALLOWED_EVENTS.has(ev)) return c.json({ error: "invalid event" }, 400);
+  const ua = c.req.header("user-agent") ?? "";
+  const { isBot, family } = classifyUa(ua);
+  const ip = c.req.header("cf-connecting-ip") ?? c.req.header("x-forwarded-for")?.split(",")[0]?.trim() ?? "local";
+  const day = new Date().toISOString().slice(0, 10);
+  const visitorHash = (await sha256Hex(`${ip}|${ua}|${day}`)).slice(0, 16);
+  const rawRef = String(b.referrer ?? c.req.header("referer") ?? "").trim();
+  let refHost = "";
+  try {
+    if (rawRef) {
+      const u = new URL(rawRef);
+      if (u.origin !== new URL(c.req.url).origin) refHost = u.hostname.slice(0, 100);
+    }
+  } catch {}
+  const country = (c.req.header("cf-ipcountry") ?? "").slice(0, 4) || null;
   await c.env.DB.prepare(
-    "INSERT INTO funnel_events (event,page,detail,utm_source,utm_campaign) VALUES (?,?,?,?,?)"
+    "INSERT INTO funnel_events (event,page,detail,utm_source,utm_campaign,visitor_hash,referrer,country,is_bot,ua_family) VALUES (?,?,?,?,?,?,?,?,?,?)"
   ).bind(
     ev,
     String(b.page ?? "/").slice(0, 120),
     String(b.detail ?? "").slice(0, 160) || null,
     String(b.utm_source ?? "").slice(0, 80) || null,
-    String(b.utm_campaign ?? "").slice(0, 120) || null
+    String(b.utm_campaign ?? "").slice(0, 120) || null,
+    visitorHash,
+    refHost || null,
+    country,
+    isBot,
+    family
   ).run();
   return c.json({ ok: true });
 });
@@ -524,7 +562,7 @@ app.get("/api/growth/summary", async (c: C) => {
     referral: {
       code: refCode,
       url: `${origin}/?ref=${refCode}`,
-      signup_url: `${origin}/signup.html?ref=${refCode}`,
+      signup_url: `${origin}/signup?ref=${refCode}`,
       referrals_count: refs?.n ?? 0,
       referral_credit_cents: refs?.cents ?? 0,
     },

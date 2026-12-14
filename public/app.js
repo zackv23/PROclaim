@@ -10,6 +10,25 @@ function applyTheme(t) {
 }
 applyTheme();
 
+// Record canonical page_view with referrer & UTM attribution on all static app pages
+{
+  const qs = new URLSearchParams(location.search);
+  if (qs.get("ref")) localStorage.setItem("proclaim_ref", qs.get("ref"));
+  const cleanPage = (location.pathname || "/").replace(/\.html$/, "") || "/";
+  fetch("/api/events", {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({
+      event: "page_view",
+      page: cleanPage,
+      referrer: document.referrer || "",
+      utm_source: qs.get("utm_source") || "",
+      utm_campaign: qs.get("utm_campaign") || "",
+    }),
+    keepalive: true,
+  }).catch(() => {});
+}
+
 async function api(path, opts = {}) {
   const o = { credentials: "same-origin", ...opts };
   if (o.body && !(o.body instanceof FormData)) { o.headers = { "content-type": "application/json", ...o.headers }; o.body = JSON.stringify(o.body); }
