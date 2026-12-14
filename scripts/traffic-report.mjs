@@ -38,9 +38,11 @@ try {
 let d1 = {};
 try {
   const sql = [
-    "SELECT COUNT(*) AS total_events, SUM(CASE WHEN event='page_view' THEN 1 ELSE 0 END) AS page_views, SUM(CASE WHEN event='page_view' AND COALESCE(is_bot,0)=0 THEN 1 ELSE 0 END) AS human_page_views, SUM(CASE WHEN COALESCE(is_bot,0)=1 THEN 1 ELSE 0 END) AS bot_events, COUNT(DISTINCT CASE WHEN COALESCE(is_bot,0)=0 THEN visitor_hash END) AS unique_humans, MIN(created_at) AS first_at, MAX(created_at) AS last_at FROM funnel_events;",
+    "SELECT COUNT(*) AS total_events, SUM(CASE WHEN event='page_view' THEN 1 ELSE 0 END) AS page_views, SUM(CASE WHEN event='page_view' AND COALESCE(is_bot,0)=0 THEN 1 ELSE 0 END) AS human_page_views, SUM(CASE WHEN event='ai_discovery' THEN 1 ELSE 0 END) AS ai_discovery_hits, SUM(CASE WHEN event='bot_crawl' OR COALESCE(is_bot,0)=1 THEN 1 ELSE 0 END) AS bot_events, COUNT(DISTINCT CASE WHEN COALESCE(is_bot,0)=0 THEN visitor_hash END) AS unique_humans, MIN(created_at) AS first_at, MAX(created_at) AS last_at FROM funnel_events;",
     "SELECT page, COUNT(*) AS views FROM funnel_events WHERE event='page_view' GROUP BY page ORDER BY views DESC LIMIT 10;",
     "SELECT COALESCE(NULLIF(referrer,''), 'direct') AS ref, COUNT(*) AS cnt FROM funnel_events WHERE event='page_view' GROUP BY ref ORDER BY cnt DESC LIMIT 8;",
+    "SELECT event, COUNT(*) AS cnt FROM funnel_events GROUP BY event ORDER BY cnt DESC;",
+    "SELECT COALESCE(NULLIF(ua_family,''), 'legacy') AS ua, COUNT(*) AS cnt FROM funnel_events GROUP BY ua ORDER BY cnt DESC LIMIT 8;",
     "SELECT COUNT(*) AS leads FROM leads;",
     "SELECT COUNT(*) AS users FROM users;",
     "SELECT COUNT(*) AS icp_clients, SUM(CASE WHEN best_email!='' THEN 1 ELSE 0 END) AS icp_emails FROM icp_clients;",
@@ -51,9 +53,11 @@ try {
     summary: parsed[0]?.results?.[0] || {},
     top_pages: parsed[1]?.results || [],
     top_referrers: parsed[2]?.results || [],
-    leads: parsed[3]?.results?.[0]?.leads ?? 0,
-    users: parsed[4]?.results?.[0]?.users ?? 0,
-    icp: parsed[5]?.results?.[0] || {},
+    events_by_type: parsed[3]?.results || [],
+    by_ua_family: parsed[4]?.results || [],
+    leads: parsed[5]?.results?.[0]?.leads ?? 0,
+    users: parsed[6]?.results?.[0]?.users ?? 0,
+    icp: parsed[7]?.results?.[0] || {},
   };
 } catch (e) {
   d1 = { error: e.message };

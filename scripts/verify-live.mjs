@@ -1,5 +1,6 @@
 // Post-deploy & synthetic uptime verifier for https://proclaim.zvalos.workers.dev (read-only / stateless).
 const base = (process.env.LIVE_URL ?? "https://proclaim.zvalos.workers.dev").replace(/\/$/, "");
+const probe = (path, opts = {}) => fetch(base + path, { ...opts, headers: { "x-proclaim-probe": "1", ...(opts.headers || {}) } });
 const check = async (name, fn) => {
   try {
     const ok = await fn();
@@ -26,14 +27,14 @@ await check("GET /og-card.jpg (200 image)", async () => {
   const r = await fetch(base + "/og-card.jpg");
   return r.status === 200 && (r.headers.get("content-type") || "").startsWith("image/");
 });
-await check("GET /robots.txt + /sitemap.xml + /llms.txt + /llms-full.txt + /.well-known/mcp.json (CORS)", async () => {
-  const [rb, sm, lm, lmf, mc] = await Promise.all([
-    fetch(base + "/robots.txt"), fetch(base + "/sitemap.xml"),
-    fetch(base + "/llms.txt"), fetch(base + "/llms-full.txt"), fetch(base + "/.well-known/mcp.json"),
+await check("GET /robots.txt + /sitemap.xml + /llms.txt + /llms-full.txt + /.well-known/mcp.json + /favicon.ico", async () => {
+  const [rb, sm, lm, lmf, mc, fav] = await Promise.all([
+    probe("/robots.txt"), probe("/sitemap.xml"),
+    probe("/llms.txt"), probe("/llms-full.txt"), probe("/.well-known/mcp.json"), probe("/favicon.ico"),
   ]);
   const [mj, lmft] = await Promise.all([mc.json(), lmf.text()]);
   return rb.status === 200 && sm.status === 200 && lm.status === 200 && lmf.status === 200 && /CARC 197/.test(lmft) &&
-    mc.status === 200 && mc.headers.get("access-control-allow-origin") === "*" && mj.tools?.length === 10;
+    fav.status === 200 && mc.status === 200 && mc.headers.get("access-control-allow-origin") === "*" && mj.tools?.length === 10;
 });
 await check("GET /api/health (ok + DB + 10 tools + encryption + live Stripe + Google OAuth + Resend + headers)", async () => {
   const r = await fetch(base + "/api/health");

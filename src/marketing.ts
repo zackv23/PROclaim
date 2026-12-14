@@ -289,7 +289,9 @@ function layout({
 <title>${h(title)}</title>
 <meta name="description" content="${h(description)}">
 <link rel="canonical" href="${h(url)}">
-<link rel="alternate" type="text/plain" href="/llms.txt">
+<link rel="alternate" type="text/plain" title="LLMs.txt" href="/llms.txt">
+<link rel="alternate" type="text/plain" title="LLMs Full" href="/llms-full.txt">
+<link rel="icon" href="/favicon.ico">
 <meta property="og:type" content="website">
 <meta property="og:url" content="${h(url)}">
 <meta property="og:title" content="${h(title)}">

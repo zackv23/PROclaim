@@ -118,6 +118,11 @@ app.get("/api/health", async (c: C) => {
 });
 
 // ---------- SEO, AEO & AI agent discovery ----------
+app.get("/favicon.ico", (c) => {
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><rect width="64" height="64" rx="14" fill="#0a101d"/><path d="M18 46V18h15c7.5 0 13 4.5 13 11.5S40.5 41 33 41h-8v5h-7zm7-11.5h7.8c3.8 0 6.2-1.9 6.2-5s-2.4-5-6.2-5H25v10z" fill="#2dd4db"/><circle cx="48" cy="46" r="5" fill="#f59e0b"/></svg>`;
+  return c.body(svg, 200, { "content-type": "image/svg+xml", "cache-control": "public, max-age=86400" });
+});
+
 app.get("/robots.txt", (c) => {
   const origin = new URL(c.req.url).origin;
   return c.text(
@@ -149,8 +154,8 @@ function logServerVisit(c: C, event: "ai_discovery" | "bot_crawl", page: string,
   const ua = c.req.header("user-agent") ?? "";
   const { isBot, family } = classifyUa(ua);
   if (onlyIfBot && !isBot) return;
-  // Skip our own smoke-test & uptime probes so discovery metrics reflect external traffic
-  if (/^node$/i.test(ua.trim()) || /undici/i.test(ua)) return;
+  // Skip our own smoke-test, verify-live & empty-UA synthetic probes so discovery metrics reflect real external traffic
+  if (c.req.header("x-proclaim-probe") === "1" || !ua.trim() || /^node$/i.test(ua.trim()) || /undici/i.test(ua)) return;
   const ipAddr = c.req.header("cf-connecting-ip") ?? c.req.header("x-forwarded-for")?.split(",")[0]?.trim() ?? "edge";
   const day = new Date().toISOString().slice(0, 10);
   const rawRef = c.req.header("referer") ?? "";
